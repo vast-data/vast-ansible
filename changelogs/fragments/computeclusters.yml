@@ -1,0 +1,8 @@
+---
+minor_changes:
+  - computeclusters - ship compute cluster CRUD, inventory, tenant, and action modules for VMS 5.5+ (``computeclusters``, ``computecluster_stop``,
+    ``computecluster_tenants_bulk``, dashboard/pods/nodes/services detail reads, start/stop/rotate/reconcile).
+  - computeclusters - add ``suite/compute`` umbrella integration target and dedicated ``integration:compute`` CI job.
+bugfixes:
+  - generator - scope ``RELATED_SUB_PATHS`` related-name matching to the same parent resource so ``computeclusters/stop`` is no longer swallowed by snapshot
+    ``clone``+``stop``.

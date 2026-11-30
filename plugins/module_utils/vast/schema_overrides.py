@@ -29,6 +29,18 @@ This file uses a hybrid model for resource field classifications:
   current state when shaping an action request.
 - action_reports_changed: Manually maintained - false for non-mutating preview
   actions that use POST but do not alter cluster state.
+- create_replaces: Manually maintained - true for READ+CREATE sub-endpoints whose
+  POST replaces the whole sub-resource; the module reads and compares first, POSTs
+  only on drift, and DELETEs only when something is configured.
+- compare_normalizer: Manually maintained - callable(dict) -> dict applied to both
+  the current read and the desired payload of read-compare sub-endpoints before
+  diffing (``{}`` = nothing configured). Unlike ``response_normalizer`` it does not
+  touch the shared ``*_info`` read; the unmodified payload is still what gets sent.
+- current_unreliable: Manually maintained - callable(client) -> bool for
+  read-compare sub-endpoints whose GET can report inherited state not stored on
+  the sub-resource (e.g. ``view_s3cors_configuration`` under cluster-wide
+  ``s3_allow_cors``). Consulted only when a matching read would skip a write;
+  when true, the write still runs with ``before={}`` in the diff.
 
 The default_read_only fallback has been removed. All 79 resources have explicit
 entries with auto-generated read_only_fields. Unknown resources get empty sets.
@@ -41,10 +53,11 @@ idempotent behavior.
 """
 
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from .client import unwrap_list_envelope
 from .network_settings import build_write_body, network_settings_response_normalizer
+from .s3cors import s3cors_compare_normalizer, s3cors_current_unreliable
 from .utils.coerce import to_int
 from .utils.duration import normalize_duration, normalize_frames
 
@@ -127,6 +140,36 @@ def normalize_list_by_user_schema(api_value: Any, user_value: Any) -> Any:
         normalized.append(normalized_item)
 
     return normalized
+
+
+def normalize_list_by_user_schema_keyed(key_field: str = "id") -> Callable[[Any, Any], Any]:
+    """Reorder API list to match user order to avoid false diffs (e.g. cnodes reordering)."""
+
+    def _normalize(api_value: Any, user_value: Any) -> Any:
+        # API items trimmed to user-provided keys only.
+        api_trimmed = normalize_list_by_user_schema(api_value, user_value)
+        if not isinstance(api_trimmed, list) or not isinstance(user_value, list):
+            return api_trimmed
+
+        # Lookup: key_field value → trimmed API item (for reorder by user order).
+        api_items_by_key = {item[key_field]: item for item in api_trimmed if isinstance(item, dict) and key_field in item}
+
+        reordered = []
+        for user_item in user_value:
+            if isinstance(user_item, dict):
+                matched = api_items_by_key.pop(user_item.get(key_field), None)
+                if matched is not None:
+                    reordered.append(matched)
+
+        reordered.extend(api_items_by_key.values())
+
+        for item in api_trimmed:
+            if isinstance(item, dict) and key_field not in item:
+                reordered.append(item)
+
+        return reordered
+
+    return _normalize
 
 
 def normalize_dict_by_user_schema(api_value: Any, user_value: Any) -> Any:
@@ -425,6 +468,15 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
         "immutable_fields": set(),
         "set_like_lists": set(),
         "lookup_field": "name",
+    },
+    "view_s3cors_configuration": {
+        "read_only_fields": set(),
+        "immutable_fields": set(),
+        "set_like_lists": set(),
+        "lookup_field": "id",
+        "create_replaces": True,
+        "compare_normalizer": s3cors_compare_normalizer,
+        "current_unreliable": s3cors_current_unreliable,
     },
     "viewpolicies": {
         "read_only_fields": {
@@ -2054,16 +2106,29 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
             "certificate",
             "client_certificate",
             "client_key",
-            "default_gateway",
             "guid",
             "id",
             "resource_counts",
+            "server_kube_vip_address",
             "state",
+        },
+        "immutable_fields": {
+            "cluster_cidr",
+            "default_gateway",
+            "netmask",
+            "service_cidr",
             "vlan",
         },
-        "immutable_fields": set(),
+        "ephemeral_fields": {
+            "intermediate_key",
+        },
         "set_like_lists": set(),
         "lookup_field": "name",
+        # List API returns {count, next, previous, results}; info modules need rows.
+        "response_normalizer": unwrap_list_envelope,
+        "field_normalizers": {
+            "cnodes": normalize_list_by_user_schema_keyed("id"),
+        },
     },
     "eventbrokers": {
         "read_only_fields": {
@@ -2273,6 +2338,41 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
         "lookup_field": "name",
     },
 }
+
+# K8s sub-list endpoints return {next_cursor, remaining_item_count, results}.
+# SubEndpointInfoResource keys overrides by return_key (computecluster_*).
+for _cc_key, _cc_lookup in (
+    ("computecluster_pods", "name"),
+    ("computecluster_namespaces", "name"),
+    ("computecluster_nodes", "name"),
+    ("computecluster_deployments", "name"),
+    ("computecluster_services", "name"),
+    ("computecluster_tenants", "tenant_id"),
+    ("computecluster_events", "name"),
+    ("computecluster_replica_sets", "name"),
+):
+    OVERRIDES[_cc_key] = {
+        "read_only_fields": set(),
+        "immutable_fields": set(),
+        "set_like_lists": set(),
+        "lookup_field": _cc_lookup,
+        "response_normalizer": unwrap_list_envelope,
+    }
+
+# Object (non-list) sub-reads. Explicit entries so SubEndpointResource does not
+# inherit computeclusters.response_normalizer (unwrap_list_envelope).
+for _cc_obj_key in (
+    "computecluster_dashboard",
+    "computecluster_pod_detail",
+    "computecluster_deployment_detail",
+    "computecluster_service_detail",
+):
+    OVERRIDES[_cc_obj_key] = {
+        "read_only_fields": set(),
+        "immutable_fields": set(),
+        "set_like_lists": set(),
+        "lookup_field": "name",
+    }
 
 
 # Override categories that may be expressed as version-keyed dicts and must be

@@ -25,6 +25,22 @@ class VastAPIError(VastError):
     pass
 
 
+class VastTaskNotFoundError(VastAPIError):
+    """VMS answered, but the async task is not (yet) visible.
+
+    Right after submit or an HA failover a task can briefly be missing from
+    ``vtasks``; ``wait_for_task`` retries this until the discovery deadline.
+    """
+
+    pass
+
+
+class VastTaskRetryableError(VastAPIError):
+    """VMS failed the task but marked it retryable (``info.error_code == "retry"``)."""
+
+    pass
+
+
 class VastTransportError(VastAPIError):
     """Transport-level failure (connection refused/reset, timeout, VIP 502/503/504).
 

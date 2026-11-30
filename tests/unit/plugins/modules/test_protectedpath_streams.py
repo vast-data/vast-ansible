@@ -98,6 +98,7 @@ class TestSubEndpointSpec:
             "protection_policy_id",
             "remote_target_id",
             "remote_tenant_guid",
+            "remote_tenant_name",
             "source_member_capabilities",
             "stream_id",
             "sync_disconnect_time",

@@ -81,7 +81,9 @@ action_groups:
     - computecluster_services
     - computecluster_services_info
     - computecluster_start
+    - computecluster_stop
     - computecluster_tenants
+    - computecluster_tenants_bulk
     - computecluster_tenants_info
     - computeclusters
     - computeclusters_info
@@ -110,6 +112,7 @@ action_groups:
     - eventbroker_list_topics_info
     - eventbrokers
     - eventbrokers_info
+    - eventdefinition_test
     - eventdefinitionconfigs
     - eventdefinitionconfigs_info
     - eventdefinitions
@@ -162,6 +165,12 @@ action_groups:
     - managers_info
     - metrics_info
     - modules_info
+    - monitor_ad_hoc_query
+    - monitor_ad_hoc_query_info
+    - monitor_query
+    - monitor_query_info
+    - monitor_topn
+    - monitor_topn_info
     - monitors
     - monitors_info
     - nativereplicationremotetargets

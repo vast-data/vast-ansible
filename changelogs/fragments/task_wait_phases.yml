@@ -1,0 +1,11 @@
+---
+bugfixes:
+  - wait_timeout - when omitted, async task polling now follows the VMS task's ``timeout_in_seconds`` (falling back to 300s only if VMS does
+    not report one) so long-running operations such as ``computeclusters`` create/rotate no longer fail at a hard 300s wall.
+  - module_utils - async task polling now treats VMS ``TIMEOUT``, ``PARTIALLY_COMPLETED`` and ``UNKNOWN`` states as failures instead of polling until
+    the local timeout.
+minor_changes:
+  - module_utils - async task waits now separate finding the task from waiting for it. Without ``wait_timeout``, the wait uses the task's own
+    ``timeout_in_seconds`` plus a 30s grace period, counted from when the task is found. ``wait_timeout`` stays a hard cap on the whole wait.
+  - module_utils - during task discovery, a missing ``vtasks`` entry is retried until the discovery deadline (HA / just-submitted). After the
+    task has been seen, vanishing fails fast. VMS failures with ``info.error_code == "retry"`` raise ``VastTaskRetryableError``.

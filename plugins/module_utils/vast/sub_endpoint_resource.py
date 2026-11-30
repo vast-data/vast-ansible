@@ -134,8 +134,31 @@ class SubEndpointResource(VersionAwareMixin):
         return payload
 
     def _build_search_params(self) -> Dict[str, Any]:
-        """Build search params for collection-level GET (no parent ID)."""
+        """Build GET query params from non-framework module params.
+
+        Used for collection-level GETs and for parent-scoped GETs that still
+        require query identity (e.g. replica_sets resource_name/namespace).
+        Parent id is excluded via ``_exclude`` when ``path_has_id``.
+        """
         return {k: v for k, v in self._build_payload().items() if v is not None}
+
+    def _get_search_params(self) -> Dict[str, Any]:
+        """Choose which module params become GET query filters.
+
+        - READ-only modules always forward non-framework params (required query
+          identity on parent-scoped GETs such as replica_sets/events).
+        - Collection-level GETs (no parent id) likewise forward all params.
+        - READ+UPDATE parent-scoped GETs only forward ``identity_params`` —
+          write-body fields must not leak into the compare read.
+        """
+        all_params = self._build_search_params()
+        if self.supported_operations == frozenset({CrudCapability.READ}):
+            return all_params
+        if not self.path_has_id:
+            return all_params
+        if self.identity_params:
+            return {k: v for k, v in all_params.items() if k in self.identity_params}
+        return {}
 
     def get(self) -> Any:
         """Read current state of the sub-endpoint.
@@ -144,9 +167,13 @@ class SubEndpointResource(VersionAwareMixin):
         empty -> ``[]``); otherwise the first result, or ``{}`` when empty.
         Callers can therefore treat the return value uniformly without
         re-normalizing the empty case.
+
+        Query params are selected by :meth:`_get_search_params` so READ-only
+        parent-scoped endpoints keep required query identity while READ+UPDATE
+        compare-reads do not send write-body fields as filters.
         """
         try:
-            search = {} if self.path_has_id else self._build_search_params()
+            search = self._get_search_params()
             if self.returns_list or self.overrides.get("response_normalizer"):
                 results = normalize_list_response(self.overrides, self._api_base.get(**search) or [])
                 if self.returns_list:
@@ -242,8 +269,11 @@ class SubEndpointResource(VersionAwareMixin):
             self._run_read_only()
             return
 
-        # Read + Update (idempotent sub-resource)
-        if CrudCapability.READ in caps and CrudCapability.UPDATE in caps:
+        # Read + Update (idempotent sub-resource); ``create_replaces`` endpoints
+        # POST the full desired state, so they compare-then-write the same way.
+        if CrudCapability.READ in caps and (
+            CrudCapability.UPDATE in caps or (CrudCapability.CREATE in caps and self.overrides.get("create_replaces"))
+        ):
             self._run_read_update(state)
             return
 
@@ -259,42 +289,95 @@ class SubEndpointResource(VersionAwareMixin):
         self.module.exit_json(changed=False, **{self.module_result_key: self.get()})
 
     def _run_read_update(self, state: str) -> None:
-        """Read + update sub-resource (idempotent)."""
+        """Read, compare, then PATCH (or POST for ``create_replaces``) only on drift."""
         current = self.get()
-
-        if state == "absent":
-            if CrudCapability.DELETE in self.supported_operations and current:
-                self._perform_delete()
-            self.module.exit_json(changed=False, **{self.module_result_key: current or {}})
-
         payload = self._build_payload()
+        body = {k: v for k, v in payload.items() if k not in self.identity_params}
+        compared = self._normalize_for_compare(current)
+        desired = self._normalize_for_compare(body)
+
+        if state == "absent" or self._is_clear_request(body, desired):
+            self._clear_if_configured(current, compared)
+            return
         if not payload:
-            self.module.exit_json(changed=False, **{self.module_result_key: current or {}})
+            self._exit_unchanged(current)
+            return
+        if compared and not has_changes(compared, desired, self.overrides):
+            if not self._current_unreliable():
+                self._exit_unchanged(current)
+                return
+            compared = {}
 
-        desired = {k: v for k, v in payload.items() if k not in self.identity_params}
-        if current:
-            changed = has_changes(current, desired, self.overrides)
+        before = dict(compared) if compared else {}
+        if self.check_mode:
+            result = after = dict(desired) if self.overrides.get("compare_normalizer") else {**before, **payload}
         else:
-            changed = True
+            result = self._write_desired(payload, current)
+            after = dict(self._normalize_for_compare(result))
+        self.module.exit_json(
+            changed=True,
+            diff={"before": before, "after": after},
+            **{self.module_result_key: result},
+        )
 
-        result = current or {}
-        diff_before = dict(current) if current else {}
-        diff_after = {}
+    def _normalize_for_compare(self, data: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """Apply the optional ``compare_normalizer`` so reads and user input compare equal."""
+        if not data:
+            return {}
+        normalizer = self.overrides.get("compare_normalizer")
+        return normalizer(data) if normalizer else data
 
-        if changed and not self.check_mode:
+    def _is_clear_request(self, body: Dict[str, Any], desired: Dict[str, Any]) -> bool:
+        """A non-empty body that normalizes to nothing (``cors_rules: []``) means "clear".
+
+        A POST of it would never compare equal to the read, so it is served by
+        DELETE instead when the sub-endpoint supports it.
+        """
+        return bool(body) and not desired and CrudCapability.DELETE in self.supported_operations
+
+    def _current_unreliable(self) -> bool:
+        """Whether a matching read cannot prove the desired state is stored.
+
+        Wired via the ``current_unreliable`` schema override (for example
+        ``view_s3cors_configuration`` under cluster-wide ``s3_allow_cors``).
+        Called only when a matching read would otherwise skip the write.
+        """
+        hook = self.overrides.get("current_unreliable")
+        if not hook:
+            return False
+        try:
+            return bool(hook(self.client))
+        except VastError as e:
+            self.module.fail_json(msg=f"{self._entity_ref()}: {e}")
+            return False
+
+    def _clear_if_configured(self, current: Optional[Dict[str, Any]], compared: Optional[Dict[str, Any]]) -> None:
+        """DELETE when something is configured; otherwise exit unchanged."""
+        if not compared or CrudCapability.DELETE not in self.supported_operations:
+            self._exit_unchanged(current)
+            return
+        if not self.check_mode:
             try:
-                result = self.update(self._shape_write_payload(payload, current))
+                self.delete()
             except VastAPIError as e:
                 self.module.fail_json(msg=str(e))
-            diff_after = dict(result)
-        elif changed:
-            diff_after = {**diff_before, **payload}
-            result = diff_after
+                return
+        self.module.exit_json(
+            changed=True,
+            diff={"before": dict(compared), "after": {}},
+            **{self.module_result_key: {}},
+        )
 
-        output: Dict[str, Any] = {"changed": changed, self.module_result_key: result}
-        if changed:
-            output["diff"] = {"before": diff_before, "after": diff_after}
-        self.module.exit_json(**output)
+    def _exit_unchanged(self, current: Optional[Dict[str, Any]]) -> None:
+        self.module.exit_json(changed=False, **{self.module_result_key: current or {}})
+
+    def _write_desired(self, payload: Dict[str, Any], current: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """PATCH when supported, else POST the full desired state (``create_replaces``)."""
+        write = self.update if CrudCapability.UPDATE in self.supported_operations else self.create
+        try:
+            return write(self._shape_write_payload(payload, current))
+        except VastAPIError as e:
+            self.module.fail_json(msg=str(e))
 
     def _entity_ref(self) -> str:
         """Human-readable identifier used in error messages ('kerberos/42/keytab')."""
@@ -437,6 +520,10 @@ class SubEndpointResource(VersionAwareMixin):
         task_id = VastClient.extract_task_id(response)
         if task_id:
             try:
-                self.client.wait_for_task(task_id, timeout=self.params.get("wait_timeout", 300))
+                self.client.wait_for_task(task_id, timeout=self.params.get("wait_timeout"))
             except VastError as e:
-                self.module.fail_json(msg=f"Async task {task_id} failed: {str(e)}")
+                # Mutation already accepted by VMS; wait failure is not "no change".
+                self.module.fail_json(
+                    msg=f"Async task {task_id} failed: {str(e)}",
+                    changed=True,
+                )

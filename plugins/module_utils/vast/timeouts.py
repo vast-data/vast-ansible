@@ -5,8 +5,14 @@ Values sourced from Orion's battle-tested system_consts
 realistic timeouts for real-cluster operations.
 """
 
-# Task polling default (used by BaseResource._wait_for_task)
+# Task polling fallback when neither wait_timeout nor the VMS task timeout is known
 DEFAULT_TASK_TIMEOUT = 300
+
+# Without wait_timeout: how long to retry fetching a just-submitted task (VMS restart / HA failover)
+TASK_DISCOVERY_TIMEOUT = 300
+
+# Added to the VMS task timeout so VMS reports TIMEOUT (with its reason) before we give up
+TASK_TIMEOUT_GRACE = 30
 
 # CNode operations
 CNODE_STATE_CHANGE_TIMEOUT = 600

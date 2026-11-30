@@ -114,6 +114,20 @@ class TestGetReturnsList:
         assert sub._fake.get_calls == [{}]
         assert sub._fake.first_calls == []
 
+    def test_parent_scoped_forwards_query_params(self):
+        """path_has_id embeds parent id; required query identity still goes on GET."""
+        sub = _make_sub(returns_list=True, results=[{"name": "rs-1"}])
+        sub.parent_id_param = "computecluster_id"
+        sub._exclude = set(SubEndpointResource._EXCLUDE_KEYS) | {"computecluster_id"}
+        sub.params = {
+            "vms": {},
+            "computecluster_id": 3,
+            "resource_name": "istiod",
+            "resource_namespace": "istio-system",
+        }
+        assert sub.get() == [{"name": "rs-1"}]
+        assert sub._fake.get_calls == [{"resource_name": "istiod", "resource_namespace": "istio-system"}]
+
 
 class TestGetSingleObject:
     """returns_list=False keeps the legacy single-object behavior."""
@@ -134,6 +148,18 @@ class TestGetSingleObject:
         sub.params = {"name": "foo", "vms": {}, "state": "present"}
         sub.get()
         assert sub._fake.first_calls == [{"name": "foo"}]
+
+    def test_parent_scoped_read_update_omits_write_body_from_get(self):
+        """READ+UPDATE compare-read must not send patch fields as query filters."""
+        sub = _make_sub(
+            returns_list=False,
+            results=[{"eth_mtu": 9000}],
+            path_has_id=True,
+            supported=frozenset({CrudCapability.READ, CrudCapability.UPDATE}),
+        )
+        sub.params = {"eth_mtu": 9216, "vms": {}, "state": "present"}
+        sub.get()
+        assert sub._fake.first_calls == [{}]
 
     def test_applies_configured_response_normalizer(self):
         """Sub-endpoint manage reads honor the same normalizer as info reads."""
@@ -518,6 +544,7 @@ class TestRunReadUpdateSetLikeIdempotency:
             "s3_policies_ids": [15, 14],
             "state": "present",
         }
+        sub.check_mode = True
         try:
             sub._run_read_update("present")
         except SystemExit:
@@ -651,3 +678,281 @@ class TestBuildPayloadNullableBodyFields:
         sub = self._payload_sub(nullable={"ssl_ciphers"})
         sub.params["ssl_ciphers"] = "AES256+EECDH"
         assert sub._build_payload() == {"ssl_ciphers": "AES256+EECDH"}
+
+
+_CREATE_READ_DELETE = frozenset({CrudCapability.CREATE, CrudCapability.READ, CrudCapability.DELETE})
+_RULES_A = [{"allowed_origins": ["https://a"], "allowed_methods": ["GET"]}]
+_RULES_B = [{"allowed_origins": ["https://b"], "allowed_methods": ["HEAD"]}]
+
+
+class TestCreateReplacesReadCompare:
+    """``create_replaces``: POST replaces the whole sub-resource, so read-compare first (view_s3cors_configuration)."""
+
+    def _sub(self, current, params, overrides=None, check_mode=False):
+        sub = _make_sub(
+            returns_list=False,
+            results=[current] if current else [],
+            supported=_CREATE_READ_DELETE,
+            parent_resource="views",
+            overrides={"create_replaces": True, **(overrides or {})},
+        )
+        sub.parent_id_param = "view_id"
+        sub._exclude.add("view_id")
+        sub.params = {"vms": {}, "view_id": 7, **params}
+        sub.check_mode = check_mode
+        sub.client = MagicMock()
+        sub.module.exit_json.side_effect = SystemExit
+        sub.module.fail_json.side_effect = SystemExit
+        sub.create = MagicMock(return_value={"cors_rules": params.get("cors_rules")})
+        sub.delete = MagicMock(return_value={})
+        return sub
+
+    @staticmethod
+    def _run(sub):
+        try:
+            sub.run()
+        except SystemExit:
+            pass
+        return sub.module.exit_json.call_args.kwargs
+
+    def test_present_matching_current_does_not_post(self):
+        sub = self._sub({"cors_rules": _RULES_A}, {"state": "present", "cors_rules": _RULES_A})
+        result = self._run(sub)
+        assert result["changed"] is False
+        sub.create.assert_not_called()
+
+    def test_present_different_rules_posts_full_payload(self):
+        sub = self._sub({"cors_rules": _RULES_A}, {"state": "present", "cors_rules": _RULES_B})
+        result = self._run(sub)
+        assert result["changed"] is True
+        sub.create.assert_called_once_with({"cors_rules": _RULES_B})
+        assert result["diff"]["before"] == {"cors_rules": _RULES_A}
+
+    def test_present_without_current_posts(self):
+        sub = self._sub({}, {"state": "present", "cors_rules": _RULES_A})
+        result = self._run(sub)
+        assert result["changed"] is True
+        sub.create.assert_called_once_with({"cors_rules": _RULES_A})
+
+    def test_check_mode_reports_change_without_posting(self):
+        sub = self._sub({"cors_rules": _RULES_A}, {"state": "present", "cors_rules": _RULES_B}, check_mode=True)
+        result = self._run(sub)
+        assert result["changed"] is True
+        sub.create.assert_not_called()
+
+    def test_absent_with_nothing_configured_is_noop(self):
+        sub = self._sub({}, {"state": "absent"})
+        result = self._run(sub)
+        assert result["changed"] is False
+        sub.delete.assert_not_called()
+
+    def test_absent_with_rules_deletes(self):
+        sub = self._sub({"cors_rules": _RULES_A}, {"state": "absent"})
+        result = self._run(sub)
+        assert result["changed"] is True
+        sub.delete.assert_called_once_with()
+
+    @staticmethod
+    def _drop_noise(state):
+        """Toy compare_normalizer: strip a server-only key; no rules means unconfigured."""
+        rules = [{k: v for k, v in rule.items() if k != "s3_id"} for rule in state.get("cors_rules") or []]
+        return {"cors_rules": rules} if rules else {}
+
+    def test_compare_normalizer_applied_to_current_and_desired(self):
+        sub = self._sub(
+            {"cors_rules": [dict(_RULES_A[0], s3_id="")]},
+            {"state": "present", "cors_rules": _RULES_A},
+            overrides={"compare_normalizer": self._drop_noise},
+        )
+        result = self._run(sub)
+        assert result["changed"] is False
+        sub.create.assert_not_called()
+
+    def test_compare_normalizer_empty_current_makes_absent_a_noop(self):
+        sub = self._sub({"cors_rules": []}, {"state": "absent"}, overrides={"compare_normalizer": self._drop_noise})
+        result = self._run(sub)
+        assert result["changed"] is False
+        sub.delete.assert_not_called()
+
+    def test_compare_normalizer_does_not_rewrite_sent_payload(self):
+        aws = [{"AllowedOrigins": ["https://b"], "AllowedMethods": ["HEAD"]}]
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "aws_cors_rules": aws},
+            overrides={"compare_normalizer": lambda state: {"cors_rules": state.get("cors_rules") or _RULES_B}},
+        )
+        result = self._run(sub)
+        assert result["changed"] is True
+        sub.create.assert_called_once_with({"aws_cors_rules": aws})
+
+    def test_compare_normalizer_applied_to_diff_after_write(self):
+        sub = self._sub(
+            {"cors_rules": [dict(_RULES_A[0], s3_id="")]},
+            {"state": "present", "cors_rules": _RULES_B},
+            overrides={"compare_normalizer": self._drop_noise},
+        )
+        sub.create.return_value = {"cors_rules": [dict(_RULES_B[0], s3_id="")]}
+        result = self._run(sub)
+        assert result["diff"] == {"before": {"cors_rules": _RULES_A}, "after": {"cors_rules": _RULES_B}}
+
+    def test_compare_normalizer_check_mode_diff_after_is_desired(self):
+        aws = [{"AllowedOrigins": ["https://b"], "AllowedMethods": ["HEAD"]}]
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "aws_cors_rules": aws},
+            check_mode=True,
+            overrides={"compare_normalizer": lambda state: {"cors_rules": state.get("cors_rules") or _RULES_B}},
+        )
+        result = self._run(sub)
+        assert result["diff"] == {"before": {"cors_rules": _RULES_A}, "after": {"cors_rules": _RULES_B}}
+
+    def test_no_change_returns_raw_read_not_normalized(self):
+        raw = {"cors_rules": [dict(_RULES_A[0], s3_id="")]}
+        sub = self._sub(raw, {"state": "present", "cors_rules": _RULES_A}, overrides={"compare_normalizer": self._drop_noise})
+        result = self._run(sub)
+        assert result["changed"] is False
+        assert result[sub.module_result_key] == raw
+
+    def test_empty_rules_with_configured_rules_deletes(self):
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "cors_rules": []},
+            overrides={"compare_normalizer": self._drop_noise},
+        )
+        result = self._run(sub)
+        assert result["changed"] is True
+        sub.delete.assert_called_once_with()
+        sub.create.assert_not_called()
+
+    def test_empty_rules_with_nothing_configured_is_noop(self):
+        sub = self._sub(
+            {"cors_rules": []},
+            {"state": "present", "cors_rules": []},
+            overrides={"compare_normalizer": self._drop_noise},
+        )
+        result = self._run(sub)
+        assert result["changed"] is False
+        sub.create.assert_not_called()
+        sub.delete.assert_not_called()
+
+    def test_absent_diff_reports_cleared_rules(self):
+        sub = self._sub({"cors_rules": _RULES_A}, {"state": "absent"})
+        result = self._run(sub)
+        assert result["diff"] == {"before": {"cors_rules": _RULES_A}, "after": {}}
+
+    def test_absent_delete_api_error_fails_module(self):
+        sub = self._sub({"cors_rules": _RULES_A}, {"state": "absent"})
+        sub.delete.side_effect = VastAPIError("Failed to delete configured_idps: 500")
+        self._run_expecting_fail(sub)
+        sub.module.fail_json.assert_called_once_with(msg="Failed to delete configured_idps: 500")
+
+    def test_drift_does_not_consult_current_unreliable_hook(self):
+        hook = MagicMock(return_value=False)
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "cors_rules": _RULES_B},
+            overrides={"current_unreliable": hook},
+        )
+        self._run(sub)
+        hook.assert_not_called()
+
+    def test_current_unreliable_false_exits_unchanged(self):
+        hook = MagicMock(return_value=False)
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "cors_rules": _RULES_A},
+            overrides={"current_unreliable": hook},
+        )
+        result = self._run(sub)
+        assert result["changed"] is False
+        sub.create.assert_not_called()
+        hook.assert_called_once_with(sub.client)
+
+    def test_current_unreliable_in_sync_read_posts_with_empty_diff_before(self):
+        hook = MagicMock(return_value=True)
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "cors_rules": _RULES_A},
+            overrides={"current_unreliable": hook},
+        )
+        result = self._run(sub)
+        assert result["changed"] is True
+        assert result["diff"] == {"before": {}, "after": {"cors_rules": _RULES_A}}
+        sub.create.assert_called_once_with({"cors_rules": _RULES_A})
+        hook.assert_called_once_with(sub.client)
+
+    def test_current_unreliable_check_mode_reports_empty_diff_before(self):
+        hook = MagicMock(return_value=True)
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "cors_rules": _RULES_A},
+            overrides={"current_unreliable": hook},
+            check_mode=True,
+        )
+        result = self._run(sub)
+        assert result["changed"] is True
+        assert result["diff"] == {"before": {}, "after": {"cors_rules": _RULES_A}}
+        sub.create.assert_not_called()
+
+    def test_current_unreliable_empty_read_absent_exits_unchanged(self):
+        hook = MagicMock(return_value=True)
+        sub = self._sub({}, {"state": "absent"}, overrides={"current_unreliable": hook})
+        result = self._run(sub)
+        assert result["changed"] is False
+        sub.delete.assert_not_called()
+        hook.assert_not_called()
+
+    def test_current_unreliable_hook_error_fails_module(self):
+        hook = MagicMock(side_effect=VastAPIError("cluster read failed"))
+        sub = self._sub(
+            {"cors_rules": _RULES_A},
+            {"state": "present", "cors_rules": _RULES_A},
+            overrides={"current_unreliable": hook},
+        )
+        self._run_expecting_fail(sub)
+        sub.module.fail_json.assert_called_once()
+        msg = sub.module.fail_json.call_args.kwargs["msg"]
+        assert "views/7/configured_idps" in msg
+        assert "cluster read failed" in msg
+
+    @staticmethod
+    def _run_expecting_fail(sub):
+        try:
+            sub.run()
+        except SystemExit:
+            pass
+        sub.module.exit_json.assert_not_called()
+
+    def test_without_flag_create_stays_blind_action(self):
+        """Opt-in only: other CREATE+READ+DELETE sub-endpoints keep action semantics."""
+        sub = self._sub({"cors_rules": _RULES_A}, {"state": "present", "cors_rules": _RULES_A})
+        sub.overrides = {}
+        result = self._run(sub)
+        assert result["changed"] is True
+        sub.create.assert_called_once_with({"cors_rules": _RULES_A})
+
+
+class TestAsyncWaitReportsChangedOnTimeout:
+    """Wait timeout after accepted mutation must report changed=true."""
+
+    def test_wait_timeout_fail_json_changed_true(self, monkeypatch):
+        sub = _make_sub(False, [], supported=frozenset({CrudCapability.CREATE}))
+        sub.is_async = True
+        sub.params = {"wait": True, "wait_timeout": 1}
+        sub.client = MagicMock()
+        sub.client.wait_for_task.side_effect = VastAPIError("Task 57 timed out after 1s. Last state: RUNNING")
+        monkeypatch.setattr(
+            "plugins.module_utils.vast.sub_endpoint_resource.VastClient.extract_task_id",
+            staticmethod(lambda response: 57),
+        )
+        sub.module.fail_json.side_effect = SystemExit
+
+        try:
+            sub._wait_for_task({"id": 57, "type": "async_task"})
+        except SystemExit:
+            pass
+
+        sub.module.fail_json.assert_called_once()
+        kwargs = sub.module.fail_json.call_args.kwargs
+        assert kwargs.get("changed") is True
+        assert "57" in kwargs.get("msg", "")

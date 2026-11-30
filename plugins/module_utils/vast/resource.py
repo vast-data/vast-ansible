@@ -13,7 +13,6 @@ from .client import VastClient, select_file_params
 from .diff import compute_patch, normalize_resource
 from .errors import VastAPIError, VastError, VastNotFoundError
 from .schema_overrides import get_overrides, normalize_list_response
-from .timeouts import DEFAULT_TASK_TIMEOUT
 from .utils.coerce import coerce
 from .version import VersionAwareMixin
 
@@ -787,7 +786,7 @@ class BaseResource(VersionAwareMixin):
         task_id = VastClient.extract_task_id(response)
         if task_id:
             try:
-                self.client.wait_for_task(task_id, timeout=self.params.get("wait_timeout", DEFAULT_TASK_TIMEOUT))
+                self.client.wait_for_task(task_id, timeout=self.params.get("wait_timeout"))
             except VastAPIError as e:
                 raise VastAPIError(f"Async task {task_id} failed: {str(e)}") from e
 

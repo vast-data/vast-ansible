@@ -33,7 +33,14 @@ else:
     HAS_REQUESTS = True
     REQUESTS_IMPORT_ERROR = None
 
-from .errors import VastAPIError, VastNotFoundError, VastTransportError
+from .errors import (
+    VastAPIError,
+    VastNotFoundError,
+    VastTaskNotFoundError,
+    VastTaskRetryableError,
+    VastTransportError,
+)
+from .timeouts import DEFAULT_TASK_TIMEOUT, TASK_DISCOVERY_TIMEOUT, TASK_TIMEOUT_GRACE
 
 # Content types for multipart uploads that Python's ``mimetypes`` does not know
 # (e.g. PEM/DER certificates). VMS validates the per-part Content-Type, so a bare
@@ -249,7 +256,19 @@ class _APIPath:
 # ---------------------------------------------------------------------------
 
 _TASK_SUCCESS_STATES = {"COMPLETED", "SUCCESS"}
-_TASK_TERMINAL_STATES = _TASK_SUCCESS_STATES | {"FAILED", "ERROR", "CANCELLED"}
+# Every other state (FAILED, TIMEOUT, PARTIALLY_COMPLETED, UNKNOWN, ...) is final.
+# Exception: cluster deploy, add_boxes and NDU upgrade can flip FAILED back to
+# RUNNING after per-node failure handling, so waiting on those needs its own logic.
+_TASK_RUNNING_STATES = {"RUNNING"}
+
+
+def _task_failure_reason(task: Dict[str, Any]) -> str:
+    reason = task.get("failure_reason") or task.get("error") or task.get("message")
+    if reason:
+        return reason
+    messages = task.get("messages") or []
+    return messages[-1] if messages else "Unknown error"
+
 
 # ---------------------------------------------------------------------------
 # The client
@@ -424,71 +443,98 @@ class VastClient:
 
     # Bounded retries for API-level polling errors (task not found, 401, 4xx):
     # these are real answers from a live VMS and should fail fast. Transport
-    # errors (see VastTransportError) are retried until the overall timeout.
+    # errors (see VastTransportError) are retried until the current deadline.
     _MAX_POLL_RETRIES = 6
 
     def wait_for_task(
         self,
         task_id: int,
-        timeout: int = 300,
+        timeout: Optional[int] = None,
         poll_interval: int = 5,
     ) -> Dict[str, Any]:
-        """Poll a VMS async task until it reaches a terminal state.
+        """Poll a VMS async task until it leaves the RUNNING state.
+
+        ``timeout`` is a hard cap on the whole wait (finding the task plus
+        waiting for it). Without it, finding the task is bounded by
+        ``TASK_DISCOVERY_TIMEOUT`` and the wait by the task's own
+        ``timeout_in_seconds`` (or ``DEFAULT_TASK_TIMEOUT``) plus
+        ``TASK_TIMEOUT_GRACE``, counted from when the task is found.
 
         Transport failures (connection reset/refused, timeouts, VIP 502/503/504)
-        are tolerated until the overall ``timeout`` because VMS can be
-        unavailable for several minutes during a restart / HA failover. API-level
-        errors (task not found, 401, other 4xx) fail fast after
+        are tolerated until the deadline because VMS can be unavailable for
+        several minutes during a restart / HA failover. While finding the task,
+        "task not found" is tolerated the same way (the task may not be visible
+        yet). Other API-level errors (401, other 4xx) fail fast after
         ``_MAX_POLL_RETRIES`` consecutive occurrences.
 
         Returns the final task dict on success.
-        Raises VastAPIError on failure or timeout.
+        Raises VastTaskRetryableError if VMS failed the task but marked it
+        retryable, VastAPIError on any other failure or timeout.
         """
         start = time.time()
-        last_state = None
-        last_error = None
-        api_errors = 0
+        budget = timeout if timeout is not None else TASK_DISCOVERY_TIMEOUT
+        deadline = start + budget
+        task = self._fetch_task(task_id, deadline, budget, poll_interval, last_state=None)
+
+        if timeout is None:
+            reported = task.get("timeout_in_seconds")
+            budget = (int(reported) if reported is not None else DEFAULT_TASK_TIMEOUT) + TASK_TIMEOUT_GRACE
+            deadline = time.time() + budget
 
         while True:
-            if time.time() - start >= timeout:
-                details = f"Last state: {last_state}"
-                if last_error:
-                    details += f". Last polling error: {last_error}"
-                raise VastAPIError(f"Task {task_id} timed out after {timeout}s. {details}")
+            state = task.get("state", task.get("status", "UNKNOWN"))
+            if state in _TASK_SUCCESS_STATES:
+                return task
+            if state not in _TASK_RUNNING_STATES:
+                reason = _task_failure_reason(task)
+                if (task.get("info") or {}).get("error_code") == "retry":
+                    raise VastTaskRetryableError(
+                        f"Task {task_id} failed ({state}) and VMS marked it retryable (error_code=retry): {reason}"
+                    )
+                raise VastAPIError(f"Task {task_id} failed ({state}): {reason}")
+            if time.time() >= deadline:
+                raise VastAPIError(f"Task {task_id} timed out after {budget}s. Last state: {state}")
+            time.sleep(poll_interval)
+            task = self._fetch_task(task_id, deadline, budget, poll_interval, last_state=state)
 
+    def _fetch_task(
+        self,
+        task_id: int,
+        deadline: float,
+        budget: int,
+        poll_interval: int,
+        last_state: Optional[str],
+    ) -> Dict[str, Any]:
+        """Fetch one task snapshot, retrying polling errors until ``deadline``.
+
+        ``last_state is None`` means the task has not been seen yet, so "task
+        not found" is retried until ``deadline`` instead of failing fast.
+        """
+        api_errors = 0
+        while True:
             try:
-                task = self._get_task(task_id)
-                last_error = None
-                api_errors = 0
+                return self._get_task(task_id)
             except VastTransportError as error:
-                # VMS is down/failing over -- keep waiting until timeout. Reset the
-                # API-error budget so it counts only *consecutive* API-level errors.
+                # VMS is down/failing over. Reset the API-error budget so it
+                # counts only *consecutive* API-level errors.
                 last_error = error
                 api_errors = 0
-                time.sleep(poll_interval)
-                continue
+            except VastTaskNotFoundError as error:
+                # Just submitted / after failover the task may not be visible yet.
+                last_error = error
+                if last_state is not None:
+                    api_errors += 1
+                    if api_errors >= self._MAX_POLL_RETRIES:
+                        raise
             except VastAPIError as error:
-                # Real answer from a live VMS (task not found, auth, 4xx): fail fast.
                 last_error = error
                 api_errors += 1
                 if api_errors >= self._MAX_POLL_RETRIES:
                     raise
-                time.sleep(poll_interval)
-                continue
-
-            state = task.get("state", task.get("status", "UNKNOWN"))
-            last_state = state
-
-            if state in _TASK_SUCCESS_STATES:
-                return task
-
-            if state in _TASK_TERMINAL_STATES:
-                error = task.get("failure_reason") or task.get("error") or task.get("message")
-                if not error:
-                    messages = task.get("messages") or []
-                    error = messages[-1] if messages else "Unknown error"
-                raise VastAPIError(f"Task {task_id} failed ({state}): {error}")
-
+            if time.time() >= deadline:
+                raise VastAPIError(
+                    f"Task {task_id} timed out after {budget}s. Last state: {last_state}. Last polling error: {last_error}"
+                )
             time.sleep(poll_interval)
 
     @staticmethod
@@ -527,7 +573,7 @@ class VastClient:
             if task:
                 return task
 
-            raise VastAPIError(f"Task {task_id} not found")
+            raise VastTaskNotFoundError(f"Task {task_id} not found")
         except VastAPIError:
             raise
         except Exception as e:

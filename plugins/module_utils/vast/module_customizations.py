@@ -92,6 +92,18 @@ CUSTOMIZED_MODULES = {
             "ProtectedpathStreams.run = _run",
         ],
     },
+    "computecluster_tenants_bulk": {
+        "description": (
+            "ComputeclusterTenantsBulk-specific _run_action override: the "
+            "/computeclusters/{id}/tenants/bulk/ endpoint has no GET, so current "
+            "state is read from the /computeclusters/{id}/tenants/ list to drive "
+            "idempotent add/remove (detail path is association id, not tenant id)."
+        ),
+        "markers": [
+            "_apply_computecluster_tenants_bulk_customizations()",
+            "ComputeclusterTenantsBulk._run_action = _run_action",
+        ],
+    },
     "tenant_metric_labels": {
         "description": (
             "TenantMetricLabels keyed-collection CRUD: full create/delete on "

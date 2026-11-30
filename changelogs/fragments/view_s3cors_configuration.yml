@@ -1,0 +1,12 @@
+---
+minor_changes:
+  - view_s3cors_configuration - new module to manage per-view S3 CORS rules (``cors_rules`` or AWS camelCase ``aws_cors_rules``, mutually exclusive).
+    ``state=present`` replaces the whole rule set only when it differs from the current rules, ``state=absent`` or ``cors_rules=[]`` clears them,
+    and both support check mode and diff. Idempotency holds when the cluster-wide ``s3_allow_cors`` flag is disabled; with ``s3_allow_cors``
+    enabled, VMS reports the cluster-default CORS rule for unconfigured buckets, so the module always writes (with ``diff.before={}``) and reports changed.
+    The flag is read from ``GET /clusters/`` only when a matching read would otherwise skip the write.
+  - view_s3cors_configuration_info - new module to read per-view S3 CORS rules, optionally in AWS format (``aws_format=true``).
+  - schema_overrides - new ``create_replaces``, ``compare_normalizer``, and ``current_unreliable`` keys let READ+CREATE sub-endpoints whose POST replaces the
+    whole sub-resource read and compare before writing, instead of POSTing on every run.
+bugfixes:
+  - swagger 5.5 - ``POST /views/{id}/s3cors_configuration/`` 201 response is an object (same envelope as GET), not a bare rule array.

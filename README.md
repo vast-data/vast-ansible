@@ -17,7 +17,7 @@ ansible-galaxy collection install vastdata.vms
 To install a specific version:
 
 ```bash
-ansible-galaxy collection install vastdata.vms:==2.2.0
+ansible-galaxy collection install vastdata.vms:==2.3.0
 ```
 
 To upgrade to the latest version:
@@ -48,7 +48,7 @@ Download and install from a specific GitHub release:
 
 ```bash
 # Replace 2.0.0 with the desired version
-ansible-galaxy collection install https://github.com/vast-data/vast-ansible/releases/download/v2.2.0/vastdata-vms-2.2.0.tar.gz
+ansible-galaxy collection install https://github.com/vast-data/vast-ansible/releases/download/v2.3.0/vastdata-vms-2.3.0.tar.gz
 ```
 
 ### From Source
@@ -109,131 +109,167 @@ This collection currently provides the following modules:
 
 | Module | Description |
 |--------|-------------|
-| `vastdata.vms.views` | Manage VAST views (file system exports) |
-| `vastdata.vms.viewpolicies` | Manage view policies and configurations |
-| `vastdata.vms.vippools` | Manage VIP pools for network configuration |
-| `vastdata.vms.quotas` | Manage storage quotas |
-| `vastdata.vms.s3policies` | Manage S3 bucket policies |
-| `vastdata.vms.tenants` | Manage multi-tenancy configurations |
+| `vastdata.vms.views` | Create, update, or delete VAST View resources |
+| `vastdata.vms.viewpolicies` | Create, update, or delete VAST ViewPolicy resources |
+| `vastdata.vms.vippools` | Create, update, or delete VAST VIPPool resources |
+| `vastdata.vms.quotas` | Create, update, or delete VAST Quota resources |
+| `vastdata.vms.s3policies` | Create, update, or delete VAST S3Policy resources |
+| `vastdata.vms.tenants` | Create, update, or delete VAST Tenant resources |
 | `vastdata.vms.tenant_metric_labels` | Manage tenant metric labels |
 | `vastdata.vms.tenant_metric_label_values` | Manage tenant metric label values |
-| `vastdata.vms.tenant_metric_label_values_bulk` | Bulk read or replace tenant metric label values |
-| `vastdata.vms.groups` | Manage user groups |
-| `vastdata.vms.users` | Manage user accounts |
-| `vastdata.vms.ldaps` | Configure LDAP authentication |
-| `vastdata.vms.dns` | Manage DNS settings |
-| `vastdata.vms.eventdefinitionconfigs` | Manage event definition configurations |
-| `vastdata.vms.nonlocal_group` | Manage non-local groups |
-| `vastdata.vms.nonlocal_user` | Manage non-local users |
-| `vastdata.vms.nativereplicationremotetargets` | Manage native replication remote targets |
-| `vastdata.vms.snapshots` | Manage snapshots |
-| `vastdata.vms.globalsnapstreams` | Manage global snapshot streams |
-| `vastdata.vms.protectionpolicies` | Manage protection policies (with `frames`) |
-| `vastdata.vms.protectedpaths` | Manage protected paths |
-| `vastdata.vms.protectedpath_streams` | Manage replication streams attached to a protected path |
-| `vastdata.vms.user_key` | Manage tenant-scoped user access keys |
-| `vastdata.vms.activedirectory` | Manage Active Directory configurations |
-| `vastdata.vms.administrator_role` | Manage administrator roles |
-| `vastdata.vms.localproviders` | Manage local identity providers |
-| `vastdata.vms.s3lifecyclerules` | Manage S3 lifecycle rules |
-| `vastdata.vms.managers` | Manage VMS managers |
-| `vastdata.vms.manager_password` | Update a manager's password |
-| `vastdata.vms.manager_authorized_status` | Query a manager's authorized status |
-| `vastdata.vms.qospolicies` | Manage QoS policies |
-| `vastdata.vms.apitokens` | Manage API tokens |
-| `vastdata.vms.apitoken_revoke` | Revoke API tokens |
-| `vastdata.vms.iamroles` | Manage IAM roles |
+| `vastdata.vms.tenant_metric_label_values_bulk` | Bulk read or replace all tenant metric label values |
+| `vastdata.vms.groups` | Create, update, or delete VAST Group resources |
+| `vastdata.vms.users` | Create, update, or delete VAST User resources |
+| `vastdata.vms.ldaps` | Create, update, or delete VAST Ldap resources |
+| `vastdata.vms.dns` | Create, update, or delete VAST DNS resources |
+| `vastdata.vms.eventdefinitionconfigs` | Update VAST EventDefinitionConfig resources |
+| `vastdata.vms.nonlocal_group` | Manage non-local group query data |
+| `vastdata.vms.nonlocal_user` | Manage non-local user query data |
+| `vastdata.vms.nativereplicationremotetargets` | Create, update, or delete VAST NativeReplicationRemoteTarget resources |
+| `vastdata.vms.snapshots` | Create, update, or delete VAST Snapshot resources |
+| `vastdata.vms.globalsnapstreams` | Create, update, or delete VAST GlobalSnapStream resources |
+| `vastdata.vms.protectionpolicies` | Create, update, or delete VAST ProtectionPolicy resources |
+| `vastdata.vms.protectedpaths` | Create, update, or delete VAST ProtectedPath resources |
+| `vastdata.vms.protectedpath_streams` | Manage replication streams attached to a VAST ProtectedPath |
+| `vastdata.vms.user_key` | Manage user access keys |
+| `vastdata.vms.activedirectory` | Create, update, or delete VAST ActiveDirectory resources |
+| `vastdata.vms.administrator_role` | Create, update, or delete VAST Role resources |
+| `vastdata.vms.localproviders` | Create, update, or delete VAST LocalProvider resources |
+| `vastdata.vms.s3lifecyclerules` | Create, update, or delete VAST S3LifeCycleRule resources |
+| `vastdata.vms.managers` | Create, update, or delete VAST Manager resources |
+| `vastdata.vms.manager_password` | Update manager password |
+| `vastdata.vms.manager_authorized_status` | Query manager authorized status |
+| `vastdata.vms.qospolicies` | Create, update, or delete VAST QOSPolicy resources |
+| `vastdata.vms.apitokens` | Create, or update VAST ApiToken resources |
+| `vastdata.vms.apitoken_revoke` | Manage apitoken revoke |
+| `vastdata.vms.iamroles` | Create, update, or delete VAST IAMRole resources |
 | `vastdata.vms.iam_role_credentials` | Query IAM role credentials |
-| `vastdata.vms.iamrole_revoke_access_keys` | Revoke IAM role access keys |
-| `vastdata.vms.realms` | Manage realms |
-| `vastdata.vms.callhomeconfigs` | Manage Call Home configurations |
-| `vastdata.vms.callhomeconfig_register_cluster` | Register a cluster with Call Home |
-| `vastdata.vms.callhomeconfig_send` | Trigger a Call Home send |
-| `vastdata.vms.vms` | Manage VMS instances |
-| `vastdata.vms.vms_configured_idps` | Query configured identity providers for a VMS |
-| `vastdata.vms.vms_saml_config` | Manage SAML configuration on a VMS |
-| `vastdata.vms.vms_login_banner` | Manage the VMS login banner |
-| `vastdata.vms.vms_network_settings` | Manage VMS network settings |
-| `vastdata.vms.vms_network_settings_info` | Get VMS network settings |
-| `vastdata.vms.vms_network_settings_summary` | Preview VMS network settings changes without applying them |
-| `vastdata.vms.vms_pwd_settings` | Manage VMS password settings |
-| `vastdata.vms.vms_set_certificate` | Install an SSL certificate and private key on VMS |
-| `vastdata.vms.vms_set_max_api_tokens` | Set the maximum number of API tokens for a VMS |
-| `vastdata.vms.vms_reset_certificate` | Reset the VMS SSL certificate to the default |
-| `vastdata.vms.vms_set_ssl_ciphers` | Set allowed SSL ciphers on VMS |
-| `vastdata.vms.vms_toggle_maintenance_mode` | Toggle VMS maintenance mode |
-| `vastdata.vms.vms_reset_ssl_ciphers` | Reset VMS SSL ciphers to defaults |
-| `vastdata.vms.vms_set_ssl_port` | Change the VMS HTTPS listener port |
-| `vastdata.vms.vms_set_client_certificate` | Install a client certificate for mTLS on VMS |
-| `vastdata.vms.vms_remove_client_certificate` | Remove the VMS client certificate |
-| `vastdata.vms.nonlocal_user_key` | Manage access keys for non-local users |
-| `vastdata.vms.nis` | Manage NIS configuration |
-| `vastdata.vms.nis_set_posix_primary` | Set a NIS provider as the POSIX primary |
-| `vastdata.vms.oidcs` | Manage OIDC identity provider configurations |
-| `vastdata.vms.userquotas` | Manage per-user storage quotas |
-| `vastdata.vms.webhooks` | Manage webhook notification endpoints |
-| `vastdata.vms.kerberos` | Manage Kerberos configurations |
+| `vastdata.vms.iamrole_revoke_access_keys` | Manage iamrole revoke access keys |
+| `vastdata.vms.realms` | Create, update, or delete VAST Realm resources |
+| `vastdata.vms.callhomeconfigs` | Update VAST CallhomeConfig resources |
+| `vastdata.vms.callhomeconfig_register_cluster` | Manage callhomeconfig register cluster |
+| `vastdata.vms.callhomeconfig_send` | Manage callhomeconfig send |
+| `vastdata.vms.vms` | Update VAST Vms resources |
+| `vastdata.vms.vms_configured_idps` | Query VMS configured identity providers |
+| `vastdata.vms.vms_saml_config` | Manage SAML configuration on VMS |
+| `vastdata.vms.vms_login_banner` | Query VMS login banner |
+| `vastdata.vms.vms_network_settings` | Manage vms network settings |
+| `vastdata.vms.vms_network_settings_info` | Manage vms network settings |
+| `vastdata.vms.vms_network_settings_summary` | Manage vms network settings summary |
+| `vastdata.vms.vms_pwd_settings` | Manage vms pwd settings |
+| `vastdata.vms.vms_set_certificate` | Manage vms set certificate |
+| `vastdata.vms.vms_set_max_api_tokens` | Set maximum API tokens per user on VMS |
+| `vastdata.vms.vms_reset_certificate` | Manage vms reset certificate |
+| `vastdata.vms.vms_set_ssl_ciphers` | Manage vms set ssl ciphers |
+| `vastdata.vms.vms_toggle_maintenance_mode` | Manage vms toggle maintenance mode |
+| `vastdata.vms.vms_reset_ssl_ciphers` | Manage vms reset ssl ciphers |
+| `vastdata.vms.vms_set_ssl_port` | Manage vms set ssl port |
+| `vastdata.vms.vms_set_client_certificate` | Manage vms set client certificate |
+| `vastdata.vms.vms_remove_client_certificate` | Manage vms remove client certificate |
+| `vastdata.vms.nonlocal_user_key` | Manage non-local user access keys |
+| `vastdata.vms.nis` | Create, update, or delete VAST NIS resources |
+| `vastdata.vms.nis_set_posix_primary` | Manage nis set posix primary |
+| `vastdata.vms.oidcs` | Create, update, or delete VAST OIDC resources |
+| `vastdata.vms.userquotas` | Create, update, or delete VAST UserQuota resources |
+| `vastdata.vms.webhooks` | Create, update, or delete VAST Webhook resources |
+| `vastdata.vms.kerberos` | Create, update, or delete VAST Kerberos resources |
 | `vastdata.vms.kerberos_keytab` | Generate or upload a Kerberos keytab |
-| `vastdata.vms.issue_pre_install_validations` | Run pre-install validation checks |
-| `vastdata.vms.permissions_info` | List VAST permissions |
-| `vastdata.vms.views_info` | List VAST views |
-| `vastdata.vms.viewpolicies_info` | List VAST view policies |
-| `vastdata.vms.vippools_info` | List VAST VIP pools |
-| `vastdata.vms.quotas_info` | List VAST quotas |
-| `vastdata.vms.s3policies_info` | List VAST S3 policies |
-| `vastdata.vms.tenants_info` | List VAST tenants |
-| `vastdata.vms.tenant_metric_labels_info` | List tenant metric labels |
-| `vastdata.vms.tenant_metric_label_values_info` | List tenant metric label values |
-| `vastdata.vms.groups_info` | List VAST groups |
-| `vastdata.vms.users_info` | List VAST users |
-| `vastdata.vms.ldaps_info` | List VAST LDAP configurations |
-| `vastdata.vms.dns_info` | List VAST DNS configurations |
-| `vastdata.vms.eventdefinitionconfigs_info` | List VAST event definition configurations |
-| `vastdata.vms.nativereplicationremotetargets_info` | List native replication remote targets |
-| `vastdata.vms.snapshots_info` | List VAST snapshots |
-| `vastdata.vms.globalsnapstreams_info` | List VAST global snapshot streams |
-| `vastdata.vms.protectionpolicies_info` | List VAST protection policies |
-| `vastdata.vms.protectedpaths_info` | List VAST protected paths |
-| `vastdata.vms.activedirectory_info` | List VAST Active Directory configurations |
-| `vastdata.vms.administrator_role_info` | List VAST administrator roles |
-| `vastdata.vms.localproviders_info` | List VAST local identity providers |
-| `vastdata.vms.s3lifecyclerules_info` | List VAST S3 lifecycle rules |
-| `vastdata.vms.managers_info` | List VAST managers |
-| `vastdata.vms.qospolicies_info` | List VAST QoS policies |
-| `vastdata.vms.apitokens_info` | List VAST API tokens |
-| `vastdata.vms.iamroles_info` | List VAST IAM roles |
-| `vastdata.vms.realms_info` | List VAST realms |
-| `vastdata.vms.callhomeconfigs_info` | List VAST Call Home configurations |
-| `vastdata.vms.vms_info` | List VMS instances |
-| `vastdata.vms.vms_pwd_settings_info` | Get VMS password settings |
-| `vastdata.vms.nis_info` | List VAST NIS configurations |
-| `vastdata.vms.oidcs_info` | List VAST OIDC configurations |
-| `vastdata.vms.userquotas_info` | List VAST user quotas |
-| `vastdata.vms.webhooks_info` | List VAST webhooks |
-| `vastdata.vms.kerberos_info` | List VAST Kerberos configurations |
-| `vastdata.vms.challengetokens_info` | List VAST challenge tokens |
-| `vastdata.vms.health_info` | Get cluster health status |
-| `vastdata.vms.issues_info` | List VAST issues |
-| `vastdata.vms.nonlocal_user_info` | List non-local users |
-| `vastdata.vms.nonlocal_group_info` | List non-local groups |
-| `vastdata.vms.tlscertificates` | Manage TLS certificates |
-| `vastdata.vms.tlscertificates_info` | List TLS certificates |
-| `vastdata.vms.tlscertificate_is_operation_healthy` | Check whether a TLS certificate operation is healthy |
-| `vastdata.vms.tlscertificate_crl` | Manage a TLS certificate CRL |
-| `vastdata.vms.quotagroups` | Manage quota groups |
-| `vastdata.vms.quotagroups_info` | List quota groups |
-| `vastdata.vms.quotagroup_assign_quotas` | Assign quotas to a quota group |
-| `vastdata.vms.quotagroup_refresh_user_quotas` | Refresh user quotas in a quota group |
-| `vastdata.vms.quotagroup_reset_grace_period` | Reset the grace period on a quota group |
-| `vastdata.vms.supportbundlesqueue_move` | Move items in the support bundles queue |
-| `vastdata.vms.supportbundlesqueue_info` | List support bundles queue entries |
-| `vastdata.vms.encryptiongroups_info` | List encryption groups |
-| `vastdata.vms.blobexpansions` | Create blob expansions (VMS 5.5+) |
-| `vastdata.vms.blobexpansion_add_columns` | Add columns to a blob expansion |
-| `vastdata.vms.blobexpansion_delete` | Delete a blob expansion |
-| `vastdata.vms.blobexpansion_drop_columns` | Drop columns from a blob expansion |
-| `vastdata.vms.blobexpansion_show` | Show a blob expansion by database/table key |
-| `vastdata.vms.blobexpansion_show_info` | List blob expansions matching filters |
+| `vastdata.vms.issue_pre_install_validations` | Manage issue pre install validations |
+| `vastdata.vms.permissions_info` | List VAST Permission resources |
+| `vastdata.vms.views_info` | List VAST View resources |
+| `vastdata.vms.viewpolicies_info` | List VAST ViewPolicy resources |
+| `vastdata.vms.view_s3cors_configuration` | Manage per-view S3 CORS rules |
+| `vastdata.vms.view_s3cors_configuration_info` | Read per-view S3 CORS rules |
+| `vastdata.vms.vippools_info` | List VAST VIPPool resources |
+| `vastdata.vms.quotas_info` | List VAST Quota resources |
+| `vastdata.vms.s3policies_info` | List VAST S3Policy resources |
+| `vastdata.vms.tenants_info` | List VAST Tenant resources |
+| `vastdata.vms.tenant_metric_labels_info` | Manage tenant metric labels |
+| `vastdata.vms.tenant_metric_label_values_info` | Manage tenant metric label values |
+| `vastdata.vms.groups_info` | List VAST Group resources |
+| `vastdata.vms.users_info` | List VAST User resources |
+| `vastdata.vms.ldaps_info` | List VAST Ldap resources |
+| `vastdata.vms.dns_info` | List VAST DNS resources |
+| `vastdata.vms.eventdefinitionconfigs_info` | List VAST EventDefinitionConfig resources |
+| `vastdata.vms.nativereplicationremotetargets_info` | List VAST NativeReplicationRemoteTarget resources |
+| `vastdata.vms.snapshots_info` | List VAST Snapshot resources |
+| `vastdata.vms.globalsnapstreams_info` | List VAST GlobalSnapStream resources |
+| `vastdata.vms.protectionpolicies_info` | List VAST ProtectionPolicy resources |
+| `vastdata.vms.protectedpaths_info` | List VAST ProtectedPath resources |
+| `vastdata.vms.activedirectory_info` | List VAST ActiveDirectory resources |
+| `vastdata.vms.administrator_role_info` | List VAST Role resources |
+| `vastdata.vms.localproviders_info` | List VAST LocalProvider resources |
+| `vastdata.vms.s3lifecyclerules_info` | List VAST S3LifeCycleRule resources |
+| `vastdata.vms.managers_info` | List VAST Manager resources |
+| `vastdata.vms.qospolicies_info` | List VAST QOSPolicy resources |
+| `vastdata.vms.apitokens_info` | List VAST ApiToken resources |
+| `vastdata.vms.iamroles_info` | List VAST IAMRole resources |
+| `vastdata.vms.realms_info` | List VAST Realm resources |
+| `vastdata.vms.callhomeconfigs_info` | List VAST CallhomeConfig resources |
+| `vastdata.vms.vms_info` | List VAST Vms resources |
+| `vastdata.vms.vms_pwd_settings_info` | Manage vms pwd settings |
+| `vastdata.vms.nis_info` | List VAST NIS resources |
+| `vastdata.vms.oidcs_info` | List VAST OIDC resources |
+| `vastdata.vms.userquotas_info` | List VAST UserQuota resources |
+| `vastdata.vms.webhooks_info` | List VAST Webhook resources |
+| `vastdata.vms.kerberos_info` | List VAST Kerberos resources |
+| `vastdata.vms.challengetokens_info` | List VAST ChallengeToken resources |
+| `vastdata.vms.health_info` | List VAST Health resources |
+| `vastdata.vms.issues_info` | List VAST Issue resources |
+| `vastdata.vms.nonlocal_user_info` | Manage non-local user query data |
+| `vastdata.vms.nonlocal_group_info` | Manage non-local group query data |
+| `vastdata.vms.tlscertificates` | Create, update, or delete VAST TLSCertificate resources |
+| `vastdata.vms.tlscertificates_info` | List VAST TLSCertificate resources |
+| `vastdata.vms.tlscertificate_is_operation_healthy` | Manage tlscertificate is operation healthy |
+| `vastdata.vms.tlscertificate_crl` | Manage tlscertificate crl |
+| `vastdata.vms.quotagroups` | Create, update, or delete VAST QuotaGroup resources |
+| `vastdata.vms.quotagroups_info` | List VAST QuotaGroup resources |
+| `vastdata.vms.quotagroup_assign_quotas` | Manage quotagroup assign quotas |
+| `vastdata.vms.quotagroup_refresh_user_quotas` | Manage quotagroup refresh user quotas |
+| `vastdata.vms.quotagroup_reset_grace_period` | Manage quotagroup reset grace period |
+| `vastdata.vms.supportbundlesqueue_move` | Manage supportbundlesqueue move |
+| `vastdata.vms.supportbundlesqueue_info` | List VAST SupportBundle resources |
+| `vastdata.vms.encryptiongroups_info` | List VAST EncryptionGroup resources |
+| `vastdata.vms.blobexpansions` | Create VAST Blobexpansion resources |
+| `vastdata.vms.blobexpansion_add_columns` | Manage blobexpansion add columns |
+| `vastdata.vms.blobexpansion_delete` | Manage blobexpansion delete |
+| `vastdata.vms.blobexpansion_drop_columns` | Manage blobexpansion drop columns |
+| `vastdata.vms.blobexpansion_show` | Manage blobexpansion show |
+| `vastdata.vms.blobexpansion_show_info` | Manage blobexpansion show |
+| `vastdata.vms.computeclusters` | Create, update, or delete VAST ComputeClusterListItem resources |
+| `vastdata.vms.computeclusters_info` | List VAST ComputeClusterListItem resources |
+| `vastdata.vms.computecluster_dashboard` | Manage computecluster dashboard |
+| `vastdata.vms.computecluster_dashboard_info` | Manage computecluster dashboard |
+| `vastdata.vms.computecluster_deployment_detail` | Manage computecluster deployment detail |
+| `vastdata.vms.computecluster_deployment_detail_info` | Manage computecluster deployment detail |
+| `vastdata.vms.computecluster_deployments` | Manage computecluster deployments |
+| `vastdata.vms.computecluster_deployments_info` | Manage computecluster deployments |
+| `vastdata.vms.computecluster_events` | Manage computecluster events |
+| `vastdata.vms.computecluster_events_info` | Manage computecluster events |
+| `vastdata.vms.computecluster_metric_viewer_certificates` | Manage computecluster metric viewer certificates |
+| `vastdata.vms.computecluster_namespaces` | Manage computecluster namespaces |
+| `vastdata.vms.computecluster_namespaces_info` | Manage computecluster namespaces |
+| `vastdata.vms.computecluster_nodes` | Manage computecluster nodes |
+| `vastdata.vms.computecluster_nodes_info` | Manage computecluster nodes |
+| `vastdata.vms.computecluster_pod_detail` | Manage computecluster pod detail |
+| `vastdata.vms.computecluster_pod_detail_info` | Manage computecluster pod detail |
+| `vastdata.vms.computecluster_pods` | Manage computecluster pods |
+| `vastdata.vms.computecluster_pods_info` | Manage computecluster pods |
+| `vastdata.vms.computecluster_reconcile_create` | Manage computecluster reconcile create |
+| `vastdata.vms.computecluster_replica_sets` | Manage computecluster replica sets |
+| `vastdata.vms.computecluster_replica_sets_info` | Manage computecluster replica sets |
+| `vastdata.vms.computecluster_rotate_base_certificates` | Manage computecluster rotate base certificates |
+| `vastdata.vms.computecluster_rotate_leaf_certificates` | Manage computecluster rotate leaf certificates |
+| `vastdata.vms.computecluster_rotate_service_key` | Manage computecluster rotate service key |
+| `vastdata.vms.computecluster_service_detail` | Manage computecluster service detail |
+| `vastdata.vms.computecluster_service_detail_info` | Manage computecluster service detail |
+| `vastdata.vms.computecluster_services` | Manage computecluster services |
+| `vastdata.vms.computecluster_services_info` | Manage computecluster services |
+| `vastdata.vms.computecluster_start` | Manage computecluster start |
+| `vastdata.vms.computecluster_stop` | Manage computecluster stop |
+| `vastdata.vms.computecluster_tenants` | List or look up compute cluster tenant associations |
+| `vastdata.vms.computecluster_tenants_bulk` | Bulk add or remove compute cluster tenant associations |
+| `vastdata.vms.computecluster_tenants_info` | List or look up compute cluster tenant associations |
 
 ## Supported Roles
 
