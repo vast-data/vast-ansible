@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - clusters - add the ``s3_true_ip_config`` option (``true_client_ip_header``, ``included_addresses``) to set the cluster S3 true client IP configuration.
+    VMS 5.5.1+ sets it through ``PATCH /clusters/{id}/``; on VMS 5.5.0 the module reads and writes it through ``/clusters/{id}/s3_true_ip_config/``.
+    The ``cluster_s3_true_ip_config`` module stays read-only because that endpoint is GET-only from 5.5.1 (ANS-164).

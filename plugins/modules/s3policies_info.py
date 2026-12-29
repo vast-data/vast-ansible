@@ -28,7 +28,7 @@ options:
     type: str
 
   iam_roles__id:
-    description: "Filter by iam roles  id (optional filter)"
+    description: "Filter by iam roles id (optional filter)"
     type: str
 
   id:

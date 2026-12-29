@@ -17,7 +17,7 @@ module: computecluster_deployments
 short_description: Manage computecluster deployments
 description:
   - Manage computecluster deployments.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

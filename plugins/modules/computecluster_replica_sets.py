@@ -17,7 +17,7 @@ module: computecluster_replica_sets
 short_description: Manage computecluster replica sets
 description:
   - Manage computecluster replica sets.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

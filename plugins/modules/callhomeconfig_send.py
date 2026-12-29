@@ -17,7 +17,7 @@ module: callhomeconfig_send
 short_description: Manage callhomeconfig send
 description:
   - Manage callhomeconfig send.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   callhomeconfig_id:

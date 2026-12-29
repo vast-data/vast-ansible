@@ -19,7 +19,7 @@ from ansible.module_utils.basic import AnsibleModule
 from .client import VastClient, select_file_params
 from .diff import has_changes
 from .errors import VastAPIError, VastError
-from .schema_overrides import get_overrides, has_overrides, normalize_list_response
+from .schema_overrides import get_overrides, has_overrides, is_omitted_query_value, normalize_list_response
 from .version import VersionAwareMixin
 
 
@@ -140,21 +140,19 @@ class SubEndpointResource(VersionAwareMixin):
         require query identity (e.g. replica_sets resource_name/namespace).
         Parent id is excluded via ``_exclude`` when ``path_has_id``.
         """
-        return {k: v for k, v in self._build_payload().items() if v is not None}
+        return {k: v for k, v in self._build_payload().items() if not is_omitted_query_value(self.overrides, k, v)}
 
     def _get_search_params(self) -> Dict[str, Any]:
         """Choose which module params become GET query filters.
 
         - READ-only modules always forward non-framework params (required query
           identity on parent-scoped GETs such as replica_sets/events).
-        - Collection-level GETs (no parent id) likewise forward all params.
-        - READ+UPDATE parent-scoped GETs only forward ``identity_params`` —
-          write-body fields must not leak into the compare read.
+        - Writable modules only forward ``identity_params`` (e.g. nonlocal_group
+          ``gid``/``groupname``) — write-body fields must not leak into the
+          compare read (e.g. ``monitors/reports`` ``reports``).
         """
         all_params = self._build_search_params()
         if self.supported_operations == frozenset({CrudCapability.READ}):
-            return all_params
-        if not self.path_has_id:
             return all_params
         if self.identity_params:
             return {k: v for k, v in all_params.items() if k in self.identity_params}
@@ -173,15 +171,19 @@ class SubEndpointResource(VersionAwareMixin):
         compare-reads do not send write-body fields as filters.
         """
         try:
-            search = self._get_search_params()
-            if self.returns_list or self.overrides.get("response_normalizer"):
-                results = normalize_list_response(self.overrides, self._api_base.get(**search) or [])
-                if self.returns_list:
-                    return results
-                return results[0] if results else {}
-            return self._api_base.first(**search) or {}
+            return self._read()
         except Exception as e:
             self.module.fail_json(msg=f"Failed to read {self.sub_path}: {str(e)}")
+
+    def _read(self) -> Any:
+        """Raw read behind :meth:`get`; raises instead of calling ``fail_json``."""
+        search = self._get_search_params()
+        if self.returns_list or self.overrides.get("response_normalizer"):
+            results = normalize_list_response(self.overrides, self._api_base.get(**search) or [])
+            if self.returns_list:
+                return results
+            return results[0] if results else {}
+        return self._api_base.first(**search) or {}
 
     def _read_write_source(self, sub_path: str) -> Dict[str, Any]:
         """Read a sibling sub-endpoint used to construct an action body."""
@@ -302,6 +304,9 @@ class SubEndpointResource(VersionAwareMixin):
         if not payload:
             self._exit_unchanged(current)
             return
+        if self.overrides.get("write_merges") and not desired:
+            self._exit_unchanged(current)
+            return
         if compared and not has_changes(compared, desired, self.overrides):
             if not self._current_unreliable():
                 self._exit_unchanged(current)
@@ -309,11 +314,24 @@ class SubEndpointResource(VersionAwareMixin):
             compared = {}
 
         before = dict(compared) if compared else {}
+        normalized = bool(self.overrides.get("compare_normalizer"))
+        expected = {**before, **desired} if self.overrides.get("write_merges") else dict(desired)
         if self.check_mode:
-            result = after = dict(desired) if self.overrides.get("compare_normalizer") else {**before, **payload}
+            after = expected if normalized else {**before, **payload}
+            result = list(current or []) if self.returns_list else after
         else:
             result = self._write_desired(payload, current)
             after = dict(self._normalize_for_compare(result))
+            if normalized and not result:
+                # Write returned no body (e.g. PATCH /monitors/reports/): re-read the stored state.
+                try:
+                    result = self._read()
+                except VastError as e:
+                    self.module.fail_json(
+                        msg=f"Write succeeded for {self._entity_ref()} but re-read failed: {e}",
+                        changed=True,
+                    )
+                after = dict(self._normalize_for_compare(result))
         self.module.exit_json(
             changed=True,
             diff={"before": before, "after": after},
@@ -369,7 +387,7 @@ class SubEndpointResource(VersionAwareMixin):
         )
 
     def _exit_unchanged(self, current: Optional[Dict[str, Any]]) -> None:
-        self.module.exit_json(changed=False, **{self.module_result_key: current or {}})
+        self.module.exit_json(changed=False, **{self.module_result_key: current if current is not None else {}})
 
     def _write_desired(self, payload: Dict[str, Any], current: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         """PATCH when supported, else POST the full desired state (``create_replaces``)."""

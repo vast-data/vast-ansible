@@ -14,6 +14,7 @@ import pytest
 collection_root = Path(__file__).parent.parent.parent.parent.parent
 sys.path.insert(0, str(collection_root))
 
+from plugins.module_utils.vast.client import RESTFailure  # noqa: E402
 from plugins.module_utils.vast.errors import VastAPIError  # noqa: E402
 from plugins.module_utils.vast.s3cors import (  # noqa: E402
     s3cors_compare_normalizer,
@@ -125,3 +126,13 @@ def test_current_unreliable_wraps_cluster_read_errors():
     type(client).cluster = PropertyMock(side_effect=IndexError("list index out of range"))
     with pytest.raises(VastAPIError, match="s3_allow_cors"):
         s3cors_current_unreliable(client)
+
+    type(client).cluster = PropertyMock(side_effect=RESTFailure("GET", "/clusters/", 500, "boom"))
+    with pytest.raises(VastAPIError, match="s3_allow_cors"):
+        s3cors_current_unreliable(client)
+
+
+def test_current_unreliable_true_when_tenant_admin_cannot_read_cluster():
+    client = MagicMock()
+    type(client).cluster = PropertyMock(side_effect=RESTFailure("GET", "/clusters/", 403, "permission_denied"))
+    assert s3cors_current_unreliable(client) is True

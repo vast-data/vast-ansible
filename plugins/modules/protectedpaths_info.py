@@ -170,7 +170,7 @@ options:
     type: str
 
   replication_policy__name:
-    description: "Filter by replication policy  name (optional filter)"
+    description: "Filter by replication policy name (optional filter)"
     type: str
 
   replication_target_name:

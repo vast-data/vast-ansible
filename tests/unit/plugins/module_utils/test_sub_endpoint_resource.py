@@ -660,6 +660,7 @@ class TestBuildPayloadNullableBodyFields:
             "other": None,
         }
         sub._exclude = set(SubEndpointResource._EXCLUDE_KEYS) | {"vms_id"}
+        sub.overrides = {}
         return sub
 
     def test_nullable_none_kept_in_payload(self):
@@ -956,3 +957,192 @@ class TestAsyncWaitReportsChangedOnTimeout:
         kwargs = sub.module.fail_json.call_args.kwargs
         assert kwargs.get("changed") is True
         assert "57" in kwargs.get("msg", "")
+
+
+class TestOmitFalseQueryParams:
+    """Boolean query params in omit_false_query_params are dropped when False, kept when True."""
+
+    def test_sub_endpoint_drops_false_keeps_true(self):
+        sub = _make_sub(
+            False,
+            [{"data": []}],
+            path_has_id=False,
+            parent_resource="monitors",
+            overrides={"omit_false_query_params": {"format_data"}},
+        )
+        sub.params = {"object_type": "cluster", "format_data": False}
+        assert sub._build_search_params() == {"object_type": "cluster"}
+
+        sub.params = {"object_type": "cluster", "format_data": True}
+        assert sub._build_search_params() == {"object_type": "cluster", "format_data": True}
+
+    def test_info_resource_drops_false_keeps_true(self):
+        from plugins.module_utils.vast.info_resource import SubEndpointInfoResource
+
+        class _Info(SubEndpointInfoResource):
+            parent_resource = "monitors"
+            sub_path = "ad_hoc_query"
+            path_has_id = False
+            return_key = "monitor_ad_hoc_query"
+            filter_fields = {"object_type", "format_data"}
+
+        info = _Info.__new__(_Info)
+        info.overrides = {"omit_false_query_params": {"format_data"}}
+        info.params = {"object_type": "cluster", "format_data": False}
+        assert info._collect_filters() == {"object_type": "cluster"}
+
+        info.params = {"object_type": "cluster", "format_data": True}
+        assert info._collect_filters() == {"object_type": "cluster", "format_data": True}
+
+    def test_monitor_query_modules_wire_format_data(self):
+        """Writable and ``_info`` modules both resolve these keys (module name / ``return_key``)."""
+        from plugins.module_utils.vast.schema_overrides import OVERRIDES
+
+        for key in ("monitor_query", "monitor_ad_hoc_query"):
+            assert "format_data" in OVERRIDES[key]["omit_false_query_params"]
+
+
+class TestMonitorReportsCompareNormalizer:
+    """monitor_reports compares exported list and PATCH payload by Orion's GUID key."""
+
+    def test_idempotent_when_reports_already_present(self):
+        from plugins.module_utils.vast.schema_overrides import monitor_reports_compare_normalizer
+
+        report = {"name": "r1", "object_type": "cluster", "prop_list": ["b", "a"], "monitor_type": None}
+        current = monitor_reports_compare_normalizer([report])
+        desired = monitor_reports_compare_normalizer(
+            {"reports": [{"name": "r1", "object_type": "cluster", "prop_list": ["a", "b"]}]}
+        )
+        assert current == desired
+
+    def test_names_filter_scopes_desired(self):
+        from plugins.module_utils.vast.schema_overrides import monitor_reports_compare_normalizer
+
+        r1 = {"name": "keep", "object_type": "cluster", "prop_list": ["m1"]}
+        r2 = {"name": "skip", "object_type": "cnode", "prop_list": ["m2"]}
+        desired = monitor_reports_compare_normalizer({"reports": [r1, r2], "names_filter": ["keep"]})
+        assert len(desired) == 1
+
+    def test_collection_read_update_omits_write_body_from_get(self):
+        sub = _make_sub(
+            True,
+            [],
+            path_has_id=False,
+            supported=frozenset({CrudCapability.READ, CrudCapability.UPDATE}),
+            parent_resource="monitors",
+        )
+        sub.params = {"reports": [{"name": "r1"}], "names_filter": ["r1"]}
+        assert sub._get_search_params() == {}
+
+    @staticmethod
+    def _reports_sub(current, check_mode=False):
+        from plugins.module_utils.vast.schema_overrides import monitor_reports_compare_normalizer
+
+        sub = _make_sub(
+            True,
+            current,
+            path_has_id=False,
+            supported=frozenset({CrudCapability.READ, CrudCapability.UPDATE}),
+            parent_resource="monitors",
+            overrides={"compare_normalizer": monitor_reports_compare_normalizer, "write_merges": True},
+        )
+        sub.check_mode = check_mode
+        sub.update = MagicMock(return_value={})
+        return sub
+
+    _R1 = {"name": "first", "object_type": "cluster", "prop_list": ["m1"]}
+    _R2 = {"name": "second", "object_type": "cnode", "prop_list": ["m2"]}
+    _K1 = "cluster|['m1']|None"
+    _K2 = "cnode|['m2']|None"
+
+    def test_read_update_skips_patch_when_second_report_matches(self):
+        """returns_list lets compare_normalizer inspect all exported reports, not only [0]."""
+        sub = self._reports_sub([self._R1, self._R2])
+        sub.params = {"reports": [self._R2], "state": "present"}
+        sub.run()
+        sub.update.assert_not_called()
+        kwargs = sub.module.exit_json.call_args.kwargs
+        assert kwargs["changed"] is False
+        assert kwargs[sub.module_result_key] == [self._R1, self._R2]
+
+    def test_check_mode_diff_after_merges_into_before(self):
+        sub = self._reports_sub([self._R1], check_mode=True)
+        sub.params = {"reports": [self._R2], "state": "present"}
+        sub.run()
+        sub.update.assert_not_called()
+        kwargs = sub.module.exit_json.call_args.kwargs
+        assert kwargs["diff"] == {"before": {self._K1: True}, "after": {self._K1: True, self._K2: True}}
+        assert kwargs[sub.module_result_key] == [self._R1]
+
+    def test_unmatched_names_filter_on_empty_current_is_unchanged(self):
+        """Empty desired after compare_normalizer must not PATCH when current is empty."""
+        sub = self._reports_sub([])
+        sub.params = {"reports": [self._R1], "names_filter": ["no-match"], "state": "present"}
+        sub.run()
+        sub.update.assert_not_called()
+        kwargs = sub.module.exit_json.call_args.kwargs
+        assert kwargs["changed"] is False
+        assert kwargs[sub.module_result_key] == []
+
+    def test_empty_patch_body_rereads_for_diff_and_result(self):
+        """PATCH /monitors/reports/ returns no body; after/result come from a re-read."""
+        sub = self._reports_sub([self._R1])
+        sub.params = {"reports": [self._R2], "state": "present"}
+        sub._fake._results = [self._R1]
+        sub.update.side_effect = lambda payload: sub._fake._results.append(self._R2) or {}
+        sub.run()
+        sub.update.assert_called_once()
+        kwargs = sub.module.exit_json.call_args.kwargs
+        assert kwargs["changed"] is True
+        assert kwargs["diff"]["after"] == {self._K1: True, self._K2: True}
+        assert kwargs[sub.module_result_key] == [self._R1, self._R2]
+
+    def test_write_body_normalizing_to_empty_is_not_reread(self):
+        """Only a missing write body triggers the re-read; an empty normalized state is a real answer."""
+        sub = self._reports_sub([self._R1])
+        sub.params = {"reports": [self._R2], "state": "present"}
+        sub.update.return_value = {"reports": []}
+        sub.run()
+        assert len(sub._fake.get_calls) == 1
+        kwargs = sub.module.exit_json.call_args.kwargs
+        assert kwargs["diff"]["after"] == {}
+
+    def test_post_write_reread_failure_fails_with_changed_true(self):
+        """If re-read fails after PATCH succeeded, fail_json must still report changed=True."""
+        sub = self._reports_sub([self._R1])
+        sub.params = {"reports": [self._R2], "state": "present"}
+        calls = {"n": 0}
+
+        def _get_then_fail(**params):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return [self._R1]
+            raise VastAPIError("GET failed after write")
+
+        sub._fake.get = _get_then_fail
+        sub.module.fail_json.side_effect = SystemExit
+        try:
+            sub.run()
+        except SystemExit:
+            pass
+        sub.module.fail_json.assert_called_once()
+        kwargs = sub.module.fail_json.call_args.kwargs
+        assert kwargs["changed"] is True
+        assert "re-read failed" in kwargs["msg"]
+
+
+class TestCollectionReadUpdateIdentityParams:
+    """nonlocal_group/user GETs forward whichever identity param the user set."""
+
+    def test_gid_only_lookup_forwards_gid(self):
+        sub = _make_sub(
+            False,
+            [{"gid": 1234}],
+            path_has_id=False,
+            supported=frozenset({CrudCapability.READ, CrudCapability.UPDATE}),
+            parent_resource="groups",
+        )
+        sub.identity_params = ["tenant_id", "groupname", "gid", "sid", "vaid"]
+        sub.params = {"vms": {}, "state": "present", "gid": 1234, "tenant_id": 1, "s3_policies_ids": [3]}
+        sub.get()
+        assert sub._fake.first_calls == [{"gid": 1234, "tenant_id": 1}]

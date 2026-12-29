@@ -546,6 +546,10 @@ class BaseResource(VersionAwareMixin):
 
         exclude_keys.update(self.delete_query_params)
         exclude_keys.update(self.delete_body_params)
+        # A read-only lookup field (e.g. system-defined eventdefinitions ``name``)
+        # identifies the resource; it is never part of a create or update body.
+        if self.lookup_field in self.overrides.get("read_only_fields", set()):
+            exclude_keys.add(self.lookup_field)
 
         # Fields whose required-ness is version-bounded must be present when creating
         # against a cluster inside the [since .. until] range (inclusive; None == open).
@@ -752,6 +756,7 @@ class BaseResource(VersionAwareMixin):
                 )
 
                 if patch:
+                    self._add_patch_context(patch, current)
                     if not self.check_mode:
                         result_data = self.update(current["id"], patch) or {**current, **patch}
                     else:
@@ -771,6 +776,16 @@ class BaseResource(VersionAwareMixin):
             result["diff"] = {"before": diff_before, "after": diff_after}
 
         self.module.exit_json(**result)
+
+    def _add_patch_context(self, patch: Dict[str, Any], current: Dict[str, Any]) -> None:
+        """Copy ``patch_context_fields`` from ``current`` into ``patch`` in place.
+
+        For APIs that validate only the partial PATCH payload. A field the
+        user changed is already in ``patch`` and wins; ``None`` is never sent.
+        """
+        for field in self.overrides.get("patch_context_fields") or ():
+            if field not in patch and current.get(field) is not None:
+                patch[field] = current[field]
 
     def _wait_for_task(self, response: Dict[str, Any]) -> None:
         """Wait for an async task to complete.

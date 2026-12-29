@@ -17,7 +17,7 @@ module: computecluster_start
 short_description: Manage computecluster start
 description:
   - Manage computecluster start.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

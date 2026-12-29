@@ -17,7 +17,7 @@ module: quotagroup_assign_quotas
 short_description: Manage quotagroup assign quotas
 description:
   - Manage quotagroup assign quotas.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   quotagroup_id:

@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - "eventdefinitions - accept ``severity: NONE`` to clear an event definition's
+    severity, and treat the cleared ``null`` read as equal to ``NONE`` so a second
+    run reports no change. Requires VMS 5.5.1 or later; older clusters reject
+    ``NONE`` with HTTP 400 (ANS-163)."

@@ -41,7 +41,7 @@ options:
     type: str
 
   qos_policies__id:
-    description: "Filter by qos policies  id (optional filter)"
+    description: "Filter by qos policies id (optional filter)"
     type: str
 
   trust_policy:

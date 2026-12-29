@@ -17,7 +17,7 @@ module: vms_network_settings_summary
 short_description: Manage vms network settings summary
 description:
   - Manage vms network settings summary.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

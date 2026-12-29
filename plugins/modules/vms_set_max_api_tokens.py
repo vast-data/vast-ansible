@@ -17,7 +17,7 @@ module: vms_set_max_api_tokens
 short_description: Set maximum API tokens per user on VMS
 description:
   - Set maximum API tokens per user on VMS.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

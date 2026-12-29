@@ -17,7 +17,7 @@ module: quotagroup_reset_grace_period
 short_description: Manage quotagroup reset grace period
 description:
   - Manage quotagroup reset grace period.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   quotagroup_id:

@@ -17,7 +17,7 @@ module: computecluster_metric_viewer_certificates
 short_description: Manage computecluster metric viewer certificates
 description:
   - Manage computecluster metric viewer certificates.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

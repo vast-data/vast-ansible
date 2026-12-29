@@ -85,7 +85,7 @@ options:
     type: list
     elements: str
   state:
-    description: Desired state.
+    description: Desired state (absent is not supported).
     type: str
     choices: [present, absent]
     default: present

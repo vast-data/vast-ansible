@@ -17,7 +17,7 @@ module: iam_role_credentials
 short_description: Query IAM role credentials
 description:
   - Query IAM role credentials.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   iam_role_id:

@@ -17,7 +17,7 @@ module: nonlocal_user_key
 short_description: Manage non-local user access keys
 description:
   - Manage non-local user access keys.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   access_key:

@@ -40,16 +40,21 @@ options:
     type: str
 
   cluster__id:
-    description: "Filter by cluster  id (optional filter)"
+    description: "Filter by cluster id (optional filter)"
     type: int
 
   cluster__name:
-    description: "Filter by cluster  name (optional filter)"
+    description: "Filter by cluster name (optional filter)"
     type: str
 
   cluster_id:
     description: "Cluster ID (optional filter)"
     type: int
+
+  cnode_ids__icontains:
+    description: "Filter by cnode ids icontains (optional filter)"
+    type: list
+    elements: int
 
   domain_name:
     description: |
@@ -270,6 +275,7 @@ ARGUMENT_SPEC: Dict[str, Any] = {
     "cluster__id": {"type": "int", "default": None},
     "cluster__name": {"type": "str", "default": None},
     "cluster_id": {"type": "int", "default": None},
+    "cnode_ids__icontains": {"type": "list", "default": None, "elements": "int"},
     "domain_name": {"type": "str", "default": None},
     "enable_l3": {"type": "bool", "default": None},
     "enable_weighted_balancing": {"type": "bool", "default": None},
@@ -320,6 +326,7 @@ class VippoolInfoResource(BaseInfoResource):
         "cluster__id",
         "cluster__name",
         "cluster_id",
+        "cnode_ids__icontains",
         "domain_name",
         "enable_l3",
         "enable_weighted_balancing",

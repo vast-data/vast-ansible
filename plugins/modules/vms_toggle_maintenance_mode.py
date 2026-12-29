@@ -17,7 +17,7 @@ module: vms_toggle_maintenance_mode
 short_description: Manage vms toggle maintenance mode
 description:
   - Manage vms toggle maintenance mode.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

@@ -17,7 +17,7 @@ module: computecluster_pod_detail
 short_description: Manage computecluster pod detail
 description:
   - Manage computecluster pod detail.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

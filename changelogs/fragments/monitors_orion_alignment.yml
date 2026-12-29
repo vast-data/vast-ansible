@@ -1,0 +1,16 @@
+---
+breaking_changes:
+  - monitors_info - removed the ``metrics_exposure`` filter option. VMS cannot filter on this computed serializer field and previously ignored it, returning every monitor.
+bugfixes:
+  - monitors - changing ``time_frame``, ``object_type``, or ``name`` (when targeting by ``id``) on an existing monitor is now applied with ``PATCH`` instead of being silently ignored.
+  - monitors - updates now send the monitor's current ``time_frame``, ``from_time``, ``to_time``, ``granularity``, and ``query_aggregation`` when they are omitted. VMS validates only the ``PATCH`` body (and lifts its time-span limit only for ``diff``), so changing only ``prop_list`` / ``aggregation`` / ``granularity``, or updating a ``diff`` monitor with a long time range, previously failed with ``time range exceeds max allowed time range``.
+  - monitors - ``object_type`` no longer rejects valid VMS object types outside the stale 16-item enum (such as ``host``, ``client``, ``vip``, and ``computecluster``).
+  - monitors - the generated create example now includes ``name``, which VMS requires.
+  - nonlocal_user, nonlocal_group - forward ``uid``/``sid``/``login_name`` and ``gid``/``sid``/``vaid`` as read-identity query parameters without leaking write-body fields into the lookup ``GET``.
+minor_changes:
+  - schema_overrides - new ``patch_context_fields`` override lists fields copied from the current resource into every ``PATCH`` body when omitted, for APIs that validate only the partial payload.
+  - schema_overrides - new ``write_merges``, ``omit_false_query_params``, and ``non_filterable_fields`` keys (additive sub-endpoint writes, boolean query params VMS reads by presence, and response fields kept out of ``*_info`` filters).
+  - monitors - add ``limit``, ``exclude_patterns``, and ``query_aggregation`` options.
+  - monitors - add ``clear_fields`` support for nullable fields (``aggregation``, ``exclude_patterns``, ``from_time``, ``granularity``, ``limit``, ``object_ids``, ``prop_list``, ``query_aggregation``, ``time_frame``, ``to_time``). A stored ``from_time``/``to_time`` overrides ``time_frame``, so clear them to switch a monitor to a relative time frame.
+  - monitors - validate ``granularity`` against VMS choices (``seconds``, ``minutes``, ``hours``, ``days``, ``auto``, ``automatic``).
+  - vippools_info - add the ``cnode_ids__icontains`` filter declared in the API spec.

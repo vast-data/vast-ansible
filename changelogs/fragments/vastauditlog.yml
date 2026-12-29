@@ -1,0 +1,11 @@
+---
+minor_changes:
+  - vastauditlog_columns - new module to list the VAST Audit Log table columns.
+  - vastauditlog_stats - new module to read VAST Audit Log table stats (``count_columns``, ``count_rows``).
+  - vastauditlog_query_data - new module to query VAST Audit Log rows by ``filters``, with ``fields``, ``limit``, ``page``, ``ordering``, ``distinct_by``,
+    ``sample_n_rows`` and ``annotations``. Always reports ``changed=false``.
+bugfixes:
+  - blobexpansion_delete, schema_delete, table_delete, topic_delete, tlscertificate_crl, virtual_machine_remove - ``state`` now accepts only ``absent`` and
+    defaults to it. The previous default ``present`` sent a POST that the DELETE-only API routes reject with 405.
+  - swagger 5.4/5.5 - ``BaseQueryDataInputSchema`` declares the ``limit``, ``page``, ``ordering``, ``distinct_by``, ``sample_n_rows`` and ``annotations`` body
+    fields the API accepts, and ``QueryDataOutputSchema.results`` rows are arrays, not strings.

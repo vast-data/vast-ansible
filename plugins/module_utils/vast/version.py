@@ -7,6 +7,10 @@ from ansible.module_utils.basic import AnsibleModule
 from .client import VastClient
 from .errors import VastAPIError
 
+# Supported VMS product version band (single source of truth).
+_MIN_VERSION: Tuple[int, int, int] = (5, 4, 0)
+_MAX_VERSION: Optional[Tuple[int, int, int]] = (5, 6, 0)
+
 
 class VersionAwareMixin:
     """Shared cluster-version gating for resource base classes.
@@ -26,10 +30,6 @@ class VersionAwareMixin:
     generated_min_version: Optional[Tuple[int, int]] = None
     # Live cluster (major, minor); set against a real cluster during __init__.
     cluster_mm: Optional[Tuple[int, int]] = None
-
-    # Supported VMS product version band, shared by all base classes.
-    _MIN_VERSION: Tuple[int, int, int] = (5, 4, 0)
-    _MAX_VERSION: Optional[Tuple[int, int, int]] = (5, 6, 0)
 
     def _init_vast_connection(self, module: "AnsibleModule") -> None:
         """Shared setup for all resource base classes.
@@ -60,9 +60,7 @@ class VersionAwareMixin:
 
         self.client.debug = conn.debug
 
-        product_version = ensure_supported_version(
-            module, self.client, min_version=self._MIN_VERSION, max_version=self._MAX_VERSION
-        )
+        product_version = ensure_supported_version(module, self.client)
         self.cluster_version = product_version
         self._set_cluster_mm(product_version)
         self._enforce_version_compatibility()
@@ -144,19 +142,25 @@ def get_product_version(client: VastClient) -> str:
     """
     Query the VAST product version from the API.
 
+    Reads ``/versions/`` (not ``/clusters/``) because tenant admins have no
+    cluster-level read permission. VMS orders that history by ``-created``; the
+    current version is the newest ``success`` entry (``running``/``fail`` rows
+    are in-flight or failed upgrades).
+
     Returns version string (e.g., '5.4.0.20.10960402906660116571').
     Raises VastAPIError if the version cannot be retrieved.
     """
     try:
-        clusters = client.api.clusters.get()
-        if not clusters:
-            raise VastAPIError("Failed to retrieve cluster information: clusters.get() returned empty or invalid data")
+        versions = client.api.versions.get()
+        current = next((v for v in versions if v.get("status") == "success"), None)
+        if not current or not current.get("sys_version"):
+            statuses = [v.get("status") for v in versions]
+            raise VastAPIError(
+                f"Failed to retrieve product version: no successful entry with sys_version in /versions/ "
+                f"({len(versions)} rows, statuses: {statuses})"
+            )
 
-        sw_version = clusters[0].get("sw_version")
-        if not sw_version:
-            raise VastAPIError("Failed to retrieve product version: sw_version field not found in cluster data")
-
-        return sw_version
+        return current["sys_version"]
 
     except VastAPIError:
         raise
@@ -165,16 +169,18 @@ def get_product_version(client: VastClient) -> str:
 
 
 def is_version_supported(
-    version_str: str, min_version: Tuple[int, int, int] = (5, 4, 0), max_version: Optional[Tuple[int, int, int]] = (5, 6, 0)
+    version_str: str,
+    min_version: Tuple[int, int, int] = _MIN_VERSION,
+    max_version: Optional[Tuple[int, int, int]] = _MAX_VERSION,
 ) -> Tuple[bool, str]:
     """
     Check if a product version is within the supported range.
 
     Args:
         version_str: Version string to check (e.g., '5.4.0')
-        min_version: Minimum supported version (inclusive), default (5, 4, 0)
-        max_version: Maximum supported version (exclusive), default (5, 6, 0) covering the
-                     5.4.x and 5.5.x series. If None, no upper bound is enforced.
+        min_version: Minimum supported version (inclusive), default ``_MIN_VERSION``
+        max_version: Maximum supported version (exclusive), default ``_MAX_VERSION``
+                     covering the 5.4.x and 5.5.x series. If None, no upper bound is enforced.
 
     Returns:
         Tuple of (is_supported, reason_message)
@@ -202,8 +208,8 @@ def is_version_supported(
 def ensure_supported_version(
     module: AnsibleModule,
     client: VastClient,
-    min_version: Tuple[int, int, int] = (5, 4, 0),
-    max_version: Optional[Tuple[int, int, int]] = (5, 6, 0),
+    min_version: Tuple[int, int, int] = _MIN_VERSION,
+    max_version: Optional[Tuple[int, int, int]] = _MAX_VERSION,
 ) -> str:
     """
     Validate that the target VAST product version is supported.
@@ -214,8 +220,8 @@ def ensure_supported_version(
     Args:
         module: AnsibleModule instance
         client: VastClient instance
-        min_version: Minimum supported version (inclusive), default (5, 4, 0)
-        max_version: Maximum supported version (exclusive), default (5, 6, 0).
+        min_version: Minimum supported version (inclusive), default ``_MIN_VERSION``
+        max_version: Maximum supported version (exclusive), default ``_MAX_VERSION``.
                      Set to None to disable upper bound checking.
 
     Returns:

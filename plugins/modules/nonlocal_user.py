@@ -63,7 +63,7 @@ options:
     description: "User legal name"
     type: str
   state:
-    description: Desired state.
+    description: Desired state (absent is not supported).
     type: str
     choices: [present, absent]
     default: present
@@ -148,7 +148,7 @@ class NonlocalUser(SubEndpointResource):
     sub_path = "query"
     path_has_id = False
     supported_operations = frozenset({CrudCapability.READ, CrudCapability.UPDATE})
-    identity_params = ["tenant_id", "username"]
+    identity_params = ["tenant_id", "username", "uid", "sid", "login_name"]
     generated_min_version = (5, 4)  # oldest VMS version these modules were generated for
 
 

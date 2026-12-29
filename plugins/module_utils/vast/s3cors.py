@@ -5,6 +5,7 @@
 
 from typing import Any, Dict
 
+from .client import RESTFailure
 from .errors import VastAPIError, VastError
 
 AWS_TO_SNAKE = {
@@ -47,8 +48,14 @@ def s3cors_current_unreliable(client: Any) -> bool:
 
     The read is then indistinguishable from stored rules, and they are lost
     once the setting is turned off, so a matching read must not skip the write.
+    Tenant admins get 403 on ``/clusters/``; with the flag unknown the read is
+    treated as unreliable too, so they always rewrite matching rules.
     """
     try:
         return bool(client.cluster.get("s3_allow_cors"))
+    except RESTFailure as e:
+        if e.status != 403:
+            raise VastAPIError(f"Failed to read cluster s3_allow_cors flag: {e}") from e
+        return True
     except (VastError, IndexError) as e:
         raise VastAPIError(f"Failed to read cluster s3_allow_cors flag: {e}") from e

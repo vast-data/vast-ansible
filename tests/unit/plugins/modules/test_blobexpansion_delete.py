@@ -67,11 +67,11 @@ class TestSubEndpointSpec:
     """Test sub-endpoint ARGUMENT_SPEC entries."""
 
     def test_has_state_param(self):
-        """Test state parameter with present/absent choices."""
+        """Test state parameter with absent choices."""
         spec = blobexpansion_delete.ARGUMENT_SPEC
         assert "state" in spec
-        assert spec["state"]["choices"] == ["present", "absent"]
-        assert spec["state"]["default"] == "present"
+        assert spec["state"]["choices"] == ["absent"]
+        assert spec["state"]["default"] == "absent"
 
     def test_has_body_params(self):
         """Test body parameters are present."""

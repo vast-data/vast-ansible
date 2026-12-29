@@ -17,7 +17,7 @@ module: vms_configured_idps
 short_description: Query VMS configured identity providers
 description:
   - Query VMS configured identity providers.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

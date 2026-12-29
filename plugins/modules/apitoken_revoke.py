@@ -17,7 +17,7 @@ module: apitoken_revoke
 short_description: Manage apitoken revoke
 description:
   - Manage apitoken revoke.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   apitoken_id:

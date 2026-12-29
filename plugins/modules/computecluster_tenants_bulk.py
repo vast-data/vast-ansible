@@ -17,7 +17,7 @@ module: computecluster_tenants_bulk
 short_description: Bulk add or remove compute cluster tenant associations
 description:
   - Bulk add or remove compute cluster tenant associations.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

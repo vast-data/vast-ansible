@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - module_utils - VMS version detection reads ``/versions/`` instead of ``/clusters/``, so modules no longer fail for tenant admins
+    (no cluster-level read permission).
+  - view_s3cors_configuration - no longer fails for tenant admins, who cannot read the cluster-wide ``s3_allow_cors`` flag. With the flag unknown,
+    rules that already match are rewritten and reported as changed on every run.

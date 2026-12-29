@@ -122,7 +122,6 @@ action_groups:
     - fans_info
     - folder_readonly
     - folder_readonly_info
-    - folders
     - global_local_snapshot
     - globalsnapstreams
     - globalsnapstreams_info
@@ -169,6 +168,8 @@ action_groups:
     - monitor_ad_hoc_query_info
     - monitor_query
     - monitor_query_info
+    - monitor_reports
+    - monitor_reports_info
     - monitor_topn
     - monitor_topn_info
     - monitors
@@ -220,7 +221,6 @@ action_groups:
     - prometheusmetric_vms_state_info
     - prometheusmetric_volumes
     - prometheusmetric_volumes_info
-    - prometheusmetrics
     - protectedpath_streams
     - protectedpaths
     - protectedpaths_info
@@ -316,7 +316,9 @@ action_groups:
     - userquotas_info
     - users
     - users_info
-    - vastdb
+    - vastauditlog_columns
+    - vastauditlog_query_data
+    - vastauditlog_stats
     - vastdb_vips
     - vastdb_vips_info
     - versions_info

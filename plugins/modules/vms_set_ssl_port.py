@@ -17,7 +17,7 @@ module: vms_set_ssl_port
 short_description: Manage vms set ssl port
 description:
   - Manage vms set ssl port.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

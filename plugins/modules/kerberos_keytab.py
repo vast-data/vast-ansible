@@ -17,7 +17,7 @@ module: kerberos_keytab
 short_description: Generate or upload a Kerberos keytab
 description:
   - Generate or upload a Kerberos keytab.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   kerberos_id:

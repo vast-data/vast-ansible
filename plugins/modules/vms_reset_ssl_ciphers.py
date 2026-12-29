@@ -17,7 +17,7 @@ module: vms_reset_ssl_ciphers
 short_description: Manage vms reset ssl ciphers
 description:
   - Manage vms reset ssl ciphers.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

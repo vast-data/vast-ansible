@@ -17,7 +17,7 @@ module: computecluster_rotate_leaf_certificates
 short_description: Manage computecluster rotate leaf certificates
 description:
   - Manage computecluster rotate leaf certificates.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

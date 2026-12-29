@@ -17,7 +17,7 @@ module: computecluster_dashboard
 short_description: Manage computecluster dashboard
 description:
   - Manage computecluster dashboard.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 author:
   - VAST Data (@vastdata)

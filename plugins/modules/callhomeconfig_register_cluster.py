@@ -17,7 +17,7 @@ module: callhomeconfig_register_cluster
 short_description: Manage callhomeconfig register cluster
 description:
   - Manage callhomeconfig register cluster.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   callhomeconfig_id:

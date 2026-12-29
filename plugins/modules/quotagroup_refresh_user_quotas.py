@@ -17,7 +17,7 @@ module: quotagroup_refresh_user_quotas
 short_description: Manage quotagroup refresh user quotas
 description:
   - Manage quotagroup refresh user quotas.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   quotagroup_id:

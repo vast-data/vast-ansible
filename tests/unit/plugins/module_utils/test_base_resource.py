@@ -84,7 +84,7 @@ def _params(state="present", check=False, **fields):
 
 
 def _mock_version(m, version="5.5.0"):
-    m.get(f"{BASE}/clusters/", json=[{"id": 1, "sw_version": version}], headers=JSON_CT)
+    m.get(f"{BASE}/versions/", json=[{"id": 1, "status": "success", "sys_version": version}], headers=JSON_CT)
 
 
 def _run(resource_cls, params, check_mode=False):
@@ -116,7 +116,7 @@ def test_create_when_absent():
     assert kind == "exit"
     assert result["changed"] is True
     assert result["widgets"]["id"] == 7
-    assert posted["size"] == 10
+    assert posted == {"name": "w1", "size": 10}
 
 
 def test_idempotent_no_change():
@@ -147,6 +147,70 @@ def test_update_when_diff():
     assert kind == "exit"
     assert result["changed"] is True
     assert patched["size"] == 20
+
+
+# ---------------------------------------------------------------------------
+# patch_context_fields: APIs that validate only the partial PATCH payload
+# (monitors) need context fields copied from the current resource.
+# ---------------------------------------------------------------------------
+
+
+class ContextWidgetResource(BaseResource):
+    resource_name = "widgets"
+    singular = "widget"
+    lookup_field = "name"
+
+    def __init__(self, module):
+        super().__init__(module)
+        self.overrides = {**self.overrides, "patch_context_fields": {"unit"}}
+
+
+def _run_patch(resource_cls, current, check_mode=False, **fields):
+    with requests_mock.Mocker() as m:
+        _mock_version(m)
+        m.get(f"{BASE}/widgets/", json=[current], headers=JSON_CT)
+        patched = {}
+
+        def _patch(request, context):
+            patched.update(json.loads(request.body))
+            return {**current, **patched}
+
+        patch = m.patch(f"{BASE}/widgets/7/", json=_patch, headers=JSON_CT)
+        _module, (kind, result) = _run(resource_cls, _params(**fields), check_mode=check_mode)
+    assert kind == "exit"
+    return result, patch, patched
+
+
+CONTEXT_ROW = {"id": 7, "name": "w1", "size": 10, "unit": "GB"}
+
+
+def test_patch_context_carries_current_field():
+    result, _patch, patched = _run_patch(ContextWidgetResource, CONTEXT_ROW, size=20)
+    assert result["changed"] is True
+    assert patched == {"size": 20, "unit": "GB"}
+
+
+def test_patch_context_user_value_wins():
+    _result, _patch, patched = _run_patch(ContextWidgetResource, CONTEXT_ROW, size=20, unit="TB")
+    assert patched == {"size": 20, "unit": "TB"}
+
+
+def test_patch_context_skips_none_value():
+    _result, _patch, patched = _run_patch(ContextWidgetResource, {**CONTEXT_ROW, "unit": None}, size=20)
+    assert patched == {"size": 20}
+
+
+def test_patch_context_not_injected_without_override():
+    _result, _patch, patched = _run_patch(WidgetResource, CONTEXT_ROW, size=20)
+    assert patched == {"size": 20}
+
+
+def test_patch_context_check_mode_does_not_patch():
+    result, patch, _patched = _run_patch(ContextWidgetResource, CONTEXT_ROW, check_mode=True, size=20)
+    assert result["changed"] is True
+    assert not patch.called
+    assert result["diff"]["after"]["size"] == 20
+    assert result["diff"]["after"]["unit"] == "GB"
 
 
 def test_delete_when_present():
@@ -287,6 +351,18 @@ class FilteredWidgetResource(BaseResource):
         self.overrides = {**self.overrides, **self._extra_overrides}
 
 
+class ReadOnlyNameWidgetResource(BaseResource):
+    """Lookup field is system-defined (read-only): it identifies, never writes."""
+
+    resource_name = "widgets"
+    singular = "widget"
+    lookup_field = "name"
+
+    def __init__(self, module):
+        super().__init__(module)
+        self.overrides = {**self.overrides, "read_only_fields": {"id", "name"}}
+
+
 class _FakeDetail:
     """Result of api[resource_id]; first() returns the matching row (or None)."""
 
@@ -409,6 +485,42 @@ def test_get_by_lookup_field_ambiguous_constraint_fails():
     with pytest.raises(_Fail) as exc:
         res._get_by_lookup_field(api, "w1", {"quota_id": 9})
     assert "Multiple" in exc.value.kwargs["msg"]
+
+
+def test_read_only_lookup_field_not_sent_on_create():
+    with requests_mock.Mocker() as m:
+        _mock_version(m)
+        m.get(f"{BASE}/widgets/", json=[], headers=JSON_CT)
+        posted = {}
+
+        def _post(request, context):
+            posted.update(json.loads(request.body))
+            return {"id": 7, "name": "w1", "size": 10}
+
+        m.post(f"{BASE}/widgets/", json=_post, headers=JSON_CT)
+
+        _module, (kind, _result) = _run(ReadOnlyNameWidgetResource, _params(size=10))
+
+    assert kind == "exit"
+    assert posted == {"size": 10}
+
+
+def test_read_only_lookup_field_not_sent_on_update():
+    with requests_mock.Mocker() as m:
+        _mock_version(m)
+        m.get(f"{BASE}/widgets/", json=[{"id": 7, "name": "w1", "size": 10}], headers=JSON_CT)
+        patched = {}
+
+        def _patch(request, context):
+            patched.update(json.loads(request.body))
+            return {"id": 7, "name": "w1", "size": 20}
+
+        m.patch(f"{BASE}/widgets/7/", json=_patch, headers=JSON_CT)
+
+        _module, (kind, _result) = _run(ReadOnlyNameWidgetResource, _params(size=20))
+
+    assert kind == "exit"
+    assert patched == {"size": 20}
 
 
 def test_get_raw_disambiguates_same_parent_by_lookup_field():

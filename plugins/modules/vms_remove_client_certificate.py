@@ -17,7 +17,7 @@ module: vms_remove_client_certificate
 short_description: Manage vms remove client certificate
 description:
   - Manage vms remove client certificate.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

@@ -17,7 +17,7 @@ module: issue_pre_install_validations
 short_description: Manage issue pre install validations
 description:
   - Manage issue pre install validations.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 author:
   - VAST Data (@vastdata)

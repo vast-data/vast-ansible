@@ -17,7 +17,7 @@ module: iamrole_revoke_access_keys
 short_description: Manage iamrole revoke access keys
 description:
   - Manage iamrole revoke access keys.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   iamrole_id:

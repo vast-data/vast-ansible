@@ -64,8 +64,8 @@ def _run(params, check_mode=False):
 
 def _mock_version(requests_mock, version="5.4.0.20"):
     requests_mock.get(
-        f"{BASE}/clusters/",
-        json=[{"id": 1, "sw_version": version}],
+        f"{BASE}/versions/",
+        json=[{"id": 1, "status": "success", "sys_version": version}],
         headers=JSON_CT,
     )
 

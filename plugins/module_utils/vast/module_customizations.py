@@ -159,4 +159,16 @@ CUSTOMIZED_MODULES = {
             "VmsSamlConfigInfo._query = _saml_config_info_query",
         ],
     },
+    "clusters": {
+        "description": (
+            "ClusterResource get/update overrides: on VMS 5.5.0, s3_true_ip_config "
+            "is read and written via /clusters/{id}/s3_true_ip_config/ (the parent "
+            "cluster neither returns nor accepts it until 5.5.1)."
+        ),
+        "markers": [
+            "_apply_cluster_customizations()",
+            "ClusterResource.get = _cluster_get",
+            "ClusterResource.update = _cluster_update",
+        ],
+    },
 }

@@ -90,7 +90,7 @@ options:
     description: "Expiration timeout for new managers' temporary passwords. Default: 7D"
     type: str
   state:
-    description: Desired state.
+    description: Desired state (absent is not supported).
     type: str
     choices: [present, absent]
     default: present

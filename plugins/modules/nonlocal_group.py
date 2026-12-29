@@ -45,7 +45,7 @@ options:
     description: "Group vast ID"
     type: str
   state:
-    description: Desired state.
+    description: Desired state (absent is not supported).
     type: str
     choices: [present, absent]
     default: present
@@ -127,7 +127,7 @@ class NonlocalGroup(SubEndpointResource):
     sub_path = "query"
     path_has_id = False
     supported_operations = frozenset({CrudCapability.READ, CrudCapability.UPDATE})
-    identity_params = ["tenant_id", "groupname"]
+    identity_params = ["tenant_id", "groupname", "gid", "sid", "vaid"]
     generated_min_version = (5, 4)  # oldest VMS version these modules were generated for
 
 

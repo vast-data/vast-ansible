@@ -17,7 +17,7 @@ module: vms_login_banner
 short_description: Query VMS login banner
 description:
   - Query VMS login banner.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   vms_id:

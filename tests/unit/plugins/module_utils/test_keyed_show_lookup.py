@@ -122,7 +122,7 @@ def _blob_params(**fields):
 
 
 def _mock_version(m, version="5.5.0"):
-    m.get(f"{BASE}/clusters/", json=[{"id": 1, "sw_version": version}], headers=JSON_CT)
+    m.get(f"{BASE}/versions/", json=[{"id": 1, "status": "success", "sys_version": version}], headers=JSON_CT)
 
 
 def _run(resource_cls, params, check_mode=False):

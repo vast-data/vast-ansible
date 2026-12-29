@@ -36,11 +36,26 @@ This file uses a hybrid model for resource field classifications:
   the current read and the desired payload of read-compare sub-endpoints before
   diffing (``{}`` = nothing configured). Unlike ``response_normalizer`` it does not
   touch the shared ``*_info`` read; the unmodified payload is still what gets sent.
+- write_merges: Manually maintained - true when the write merges the desired set into
+  the current one (additive import, e.g. ``monitor_reports``); check-mode diff
+  ``after`` is then ``before`` plus desired instead of desired only.
 - current_unreliable: Manually maintained - callable(client) -> bool for
   read-compare sub-endpoints whose GET can report inherited state not stored on
   the sub-resource (e.g. ``view_s3cors_configuration`` under cluster-wide
   ``s3_allow_cors``). Consulted only when a matching read would skip a write;
   when true, the write still runs with ``before={}`` in the diff.
+- patch_context_fields: Manually maintained - set of fields copied from
+  ``current`` into every PATCH body when omitted (for API validators that
+  inspect only the partial payload without merging the stored instance, e.g.
+  ``monitors`` needing the stored time range and ``granularity``).
+- non_filterable_fields: Manually maintained - response fields kept out of the
+  generated ``*_info`` filter args because the API cannot filter on them
+  (computed serializer fields; passing them silently returns everything).
+- example_values: Manually maintained (generator-only) - EXAMPLES value per param
+  (raw YAML) replacing a generic placeholder, e.g. enum-less ``object_type``.
+- omit_false_query_params: Manually maintained - boolean GET query params
+  dropped when ``False`` (for Orion endpoints that check presence/truthiness of
+  the raw query string, e.g. ``monitors/*query/`` ``format_data``).
 
 The default_read_only fallback has been removed. All 79 resources have explicit
 entries with auto-generated read_only_fields. Unknown resources get empty sets.
@@ -62,6 +77,31 @@ from .utils.coerce import to_int
 from .utils.duration import normalize_duration, normalize_frames
 
 
+def monitor_reports_compare_normalizer(data: Any) -> Dict[str, Any]:
+    """Normalize GET /monitors/reports/ list and PATCH payload to Orion's migrate GUID keys.
+
+    Orion's ``perform_monitor_migrate()`` deduplicates reports by
+    ``(object_type, sorted(prop_list), monitor_type)``.
+    """
+    if isinstance(data, list):
+        reports = data
+    elif isinstance(data, dict):
+        reports = data.get("reports") or []
+        names_filter = data.get("names_filter")
+        if names_filter:
+            allowed = set(names_filter)
+            reports = [r for r in reports if isinstance(r, dict) and r.get("name", "") in allowed]
+    else:
+        return {}
+    result: Dict[str, Any] = {}
+    for report in reports:
+        if not isinstance(report, dict):
+            continue
+        key = f"{report.get('object_type')}|{sorted(report.get('prop_list') or [])}|{report.get('monitor_type')}"
+        result[key] = True
+    return result
+
+
 def as_field_normalizer(coercer: Any) -> Any:
     """Adapt a single-arg coercer to the ``field_normalizers`` signature.
 
@@ -75,6 +115,15 @@ def as_field_normalizer(coercer: Any) -> Any:
         return coercer(api_value)
 
     return _normalizer
+
+
+def normalize_eventdefinition_severity(api_value: Any, _user_value: Any = None) -> Any:
+    """Map cleared severity (API ``null``) to the write sentinel ``NONE``.
+
+    ``PATCH {"severity": "NONE"}`` clears the field; GET then returns ``null``.
+    Without this, ``severity: NONE`` would never compare equal to the live read.
+    """
+    return "NONE" if api_value is None else api_value
 
 
 def normalize_list_by_user_schema(api_value: Any, user_value: Any) -> Any:
@@ -467,6 +516,7 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
         },
         "immutable_fields": set(),
         "set_like_lists": set(),
+        "exact_dict_fields": {"s3_true_ip_config"},
         "lookup_field": "name",
     },
     "view_s3cors_configuration": {
@@ -1356,8 +1406,12 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
             "user_modified",
         },
         "immutable_fields": set(),
-        "set_like_lists": set(),
+        "set_like_lists": {"webhooks"},
         "lookup_field": "name",
+        "flatten_subresources": {"metadata"},
+        "field_normalizers": {
+            "severity": normalize_eventdefinition_severity,
+        },
     },
     "events": {
         "read_only_fields": {
@@ -1376,12 +1430,6 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
         "immutable_fields": set(),
         "set_like_lists": set(),
         "lookup_field": "object_type",
-    },
-    "folders": {
-        "read_only_fields": set(),
-        "immutable_fields": set(),
-        "set_like_lists": set(),
-        "lookup_field": "id",
     },
     "globalsnapstreams": {
         "read_only_fields": {
@@ -1520,18 +1568,64 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
         },
         "lookup_field": "username",
     },
-    "monitors": {
-        "read_only_fields": {
-            "exclude_patterns",
-            "id",
-            "limit",
-            "metrics_exposure",
-            "monitor_type",
-            "query_aggregation",
-        },
+    "monitor_ad_hoc_query": {
+        "read_only_fields": set(),
         "immutable_fields": set(),
         "set_like_lists": set(),
+        "lookup_field": "id",
+        # Orion run_query() checks `if query_params.get('format_data', False):`
+        # so sending `format_data=False` is truthy and still formats.
+        "omit_false_query_params": {"format_data"},
+    },
+    "monitor_query": {
+        "read_only_fields": set(),
+        "immutable_fields": set(),
+        "set_like_lists": set(),
+        "lookup_field": "id",
+        "omit_false_query_params": {"format_data"},
+    },
+    "monitor_reports": {
+        "read_only_fields": set(),
+        "immutable_fields": set(),
+        "set_like_lists": set(),
+        "lookup_field": "id",
+        "compare_normalizer": monitor_reports_compare_normalizer,
+        # Orion perform_monitor_migrate() only adds reports; existing ones stay.
+        "write_merges": True,
+    },
+    "monitors": {
+        "read_only_fields": {
+            "deprecated",
+            "id",
+            "metrics_exposure",
+            "monitor_type",
+        },
+        "immutable_fields": set(),
+        "set_like_lists": {"object_ids"},
+        "nullable_fields": {
+            "aggregation",
+            "exclude_patterns",
+            "from_time",
+            "granularity",
+            "limit",
+            "object_ids",
+            "prop_list",
+            "query_aggregation",
+            "time_frame",
+            "to_time",
+        },
         "lookup_field": "name",
+        # Orion's validate_monitor_query() sees only the partial PATCH payload:
+        # with no time_frame/from_time/to_time the span starts at 1970, and an
+        # omitted granularity defaults to "seconds" (max 8h). Any PATCH without
+        # the stored time range (e.g. prop_list only) is rejected with 400.
+        # query_aggregation="diff" lifts the max-span check, so it must ride along too.
+        # Carrying time_frame next to a new from_time/to_time is safe: Orion
+        # get_time_range() lets explicit bounds override time_frame per bound.
+        "patch_context_fields": {"time_frame", "from_time", "to_time", "granularity", "query_aggregation"},
+        # SerializerMethodFields, not model columns: django-filter ignores them.
+        "non_filterable_fields": {"deprecated", "metrics_exposure"},
+        "example_values": {"object_type": '"cluster"'},
     },
     "nativereplicationremotetargets": {
         "read_only_fields": {
@@ -1981,12 +2075,6 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
             "grace_period": normalize_duration,
         },
     },
-    "vastdb": {
-        "read_only_fields": set(),
-        "immutable_fields": set(),
-        "set_like_lists": set(),
-        "lookup_field": "id",
-    },
     "vms": {
         "read_only_fields": {
             "auto_logout_timeout",
@@ -2185,12 +2273,6 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
         "set_like_lists": set(),
         "lookup_field": "name",
     },
-    "prometheusmetrics": {
-        "read_only_fields": set(),
-        "immutable_fields": set(),
-        "set_like_lists": set(),
-        "lookup_field": "id",
-    },
     "quotagroups": {
         "read_only_fields": {
             "cluster",
@@ -2337,6 +2419,15 @@ OVERRIDES: Dict[str, Dict[str, Any]] = {
         "set_like_lists": set(),
         "lookup_field": "name",
     },
+    # POST /vastauditlog/query_data/ runs an audit-log query; the response is
+    # just rows, no cluster state changes. Mark as non-mutating so the module
+    # reports ``changed=false`` and stays idempotent across identical runs.
+    "vastauditlog_query_data": {
+        "read_only_fields": set(),
+        "immutable_fields": set(),
+        "set_like_lists": set(),
+        "action_reports_changed": False,
+    },
 }
 
 # K8s sub-list endpoints return {next_cursor, remaining_item_count, results}.
@@ -2473,6 +2564,11 @@ def normalize_list_response(overrides: Dict[str, Any], results: List[Any]) -> Li
     """
     normalizer = overrides.get("response_normalizer")
     return normalizer(results) if normalizer else results
+
+
+def is_omitted_query_value(overrides: Dict[str, Any], name: str, value: Any) -> bool:
+    """Whether a GET query param must not be sent: ``None``, or ``False`` for an ``omit_false_query_params`` key."""
+    return value is None or (value is False and name in (overrides.get("omit_false_query_params") or ()))
 
 
 def get_read_only_fields(resource: str) -> Set[str]:

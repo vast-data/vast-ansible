@@ -17,7 +17,7 @@ module: user_key
 short_description: Manage user access keys
 description:
   - Manage user access keys.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   user_id:

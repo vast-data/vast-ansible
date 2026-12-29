@@ -17,7 +17,7 @@ ansible-galaxy collection install vastdata.vms
 To install a specific version:
 
 ```bash
-ansible-galaxy collection install vastdata.vms:==2.3.0
+ansible-galaxy collection install vastdata.vms:==2.4.0
 ```
 
 To upgrade to the latest version:
@@ -48,7 +48,7 @@ Download and install from a specific GitHub release:
 
 ```bash
 # Replace 2.0.0 with the desired version
-ansible-galaxy collection install https://github.com/vast-data/vast-ansible/releases/download/v2.3.0/vastdata-vms-2.3.0.tar.gz
+ansible-galaxy collection install https://github.com/vast-data/vast-ansible/releases/download/v2.4.0/vastdata-vms-2.4.0.tar.gz
 ```
 
 ### From Source
@@ -112,6 +112,7 @@ This collection currently provides the following modules:
 | `vastdata.vms.views` | Create, update, or delete VAST View resources |
 | `vastdata.vms.viewpolicies` | Create, update, or delete VAST ViewPolicy resources |
 | `vastdata.vms.vippools` | Create, update, or delete VAST VIPPool resources |
+| `vastdata.vms.vippool_allocate` | Manage vippool allocate |
 | `vastdata.vms.quotas` | Create, update, or delete VAST Quota resources |
 | `vastdata.vms.s3policies` | Create, update, or delete VAST S3Policy resources |
 | `vastdata.vms.tenants` | Create, update, or delete VAST Tenant resources |
@@ -122,6 +123,7 @@ This collection currently provides the following modules:
 | `vastdata.vms.users` | Create, update, or delete VAST User resources |
 | `vastdata.vms.ldaps` | Create, update, or delete VAST Ldap resources |
 | `vastdata.vms.dns` | Create, update, or delete VAST DNS resources |
+| `vastdata.vms.dns_allocate` | Manage dns allocate |
 | `vastdata.vms.eventdefinitionconfigs` | Update VAST EventDefinitionConfig resources |
 | `vastdata.vms.nonlocal_group` | Manage non-local group query data |
 | `vastdata.vms.nonlocal_user` | Manage non-local user query data |
@@ -270,6 +272,34 @@ This collection currently provides the following modules:
 | `vastdata.vms.computecluster_tenants` | List or look up compute cluster tenant associations |
 | `vastdata.vms.computecluster_tenants_bulk` | Bulk add or remove compute cluster tenant associations |
 | `vastdata.vms.computecluster_tenants_info` | List or look up compute cluster tenant associations |
+| `vastdata.vms.eventdefinitions` | Update VAST EventDefinition resources |
+| `vastdata.vms.eventdefinition_test` | Manage eventdefinition test |
+| `vastdata.vms.eventdefinitions_info` | List VAST EventDefinition resources |
+| `vastdata.vms.basicsettings_info` | List VAST BasicSettings resources |
+| `vastdata.vms.envs_info` | List VAST Env resources |
+| `vastdata.vms.versions_info` | List VAST Version resources |
+| `vastdata.vms.vips_info` | List VAST VIP resources |
+| `vastdata.vms.tenant_views_count` | Manage tenant views count |
+| `vastdata.vms.tenant_views_count_info` | Manage tenant views count |
+| `vastdata.vms.cluster_s3_true_ip_config` | Read the cluster S3 true client IP configuration |
+| `vastdata.vms.cluster_s3_true_ip_config_info` | Read the cluster S3 true client IP configuration |
+| `vastdata.vms.encryptedpaths_info` | List VAST EncryptedPath resources |
+| `vastdata.vms.indestructibility_info` | List VAST Indestructibility resources |
+| `vastdata.vms.config_info` | List VAST DynamicConfig resources |
+| `vastdata.vms.capacity_info` | List VAST CapacityData resources |
+| `vastdata.vms.monitors` | Create, update, or delete VAST Monitor resources |
+| `vastdata.vms.monitors_info` | List VAST Monitor resources |
+| `vastdata.vms.monitor_query` | Manage monitor query |
+| `vastdata.vms.monitor_query_info` | Manage monitor query |
+| `vastdata.vms.monitor_ad_hoc_query` | Manage monitor ad hoc query |
+| `vastdata.vms.monitor_ad_hoc_query_info` | Manage monitor ad hoc query |
+| `vastdata.vms.monitor_topn` | Manage monitor topn |
+| `vastdata.vms.monitor_topn_info` | Manage monitor topn |
+| `vastdata.vms.monitor_reports` | Manage monitor reports |
+| `vastdata.vms.monitor_reports_info` | Manage monitor reports |
+| `vastdata.vms.vastauditlog_columns` | List VAST Audit Log table columns |
+| `vastdata.vms.vastauditlog_stats` | Read VAST Audit Log table stats |
+| `vastdata.vms.vastauditlog_query_data` | Query VAST Audit Log rows |
 
 ## Supported Roles
 

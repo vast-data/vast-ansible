@@ -17,7 +17,7 @@ module: computecluster_reconcile_create
 short_description: Manage computecluster reconcile create
 description:
   - Manage computecluster reconcile create.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

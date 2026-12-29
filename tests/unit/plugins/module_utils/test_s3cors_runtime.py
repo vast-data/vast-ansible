@@ -7,6 +7,7 @@
 
 from unittest.mock import MagicMock, PropertyMock
 
+from ansible_collections.vastdata.vms.plugins.module_utils.vast.client import RESTFailure
 from ansible_collections.vastdata.vms.plugins.module_utils.vast.errors import VastAPIError, VastNotFoundError
 from ansible_collections.vastdata.vms.plugins.module_utils.vast.schema_overrides import get_overrides
 from ansible_collections.vastdata.vms.plugins.modules.view_s3cors_configuration import ViewS3corsConfiguration
@@ -216,6 +217,16 @@ def test_cluster_read_api_error_fails_module():
     assert "s3_allow_cors" in msg
     assert "views/7/s3cors_configuration" in msg
     assert "GET /clusters/ -> 403" in msg
+
+
+def test_tenant_admin_cluster_403_rewrites_matching_rules():
+    resource = _resource({"cors_rules": [LIVE_RULE]}, {"state": "present", "cors_rules": RULES}, False)
+    resource.cluster_read.side_effect = RESTFailure("GET", "/clusters/", 403, "permission_denied")
+    result = _run(resource)
+    resource.module.fail_json.assert_not_called()
+    assert result["changed"] is True
+    assert result["diff"] == {"before": {}, "after": {"cors_rules": RULES}}
+    resource.endpoint.post.assert_called_once_with(cors_rules=RULES)
 
 
 def test_cluster_read_empty_list_fails_module():

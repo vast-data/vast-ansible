@@ -17,7 +17,7 @@ module: blobexpansion_show
 short_description: Manage blobexpansion show
 description:
   - Manage blobexpansion show.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   database_name:

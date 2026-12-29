@@ -90,7 +90,7 @@ options:
     type: str
 
   view__id:
-    description: "Filter by view  id (optional filter)"
+    description: "Filter by view id (optional filter)"
     type: str
 
   view_id:

@@ -54,11 +54,11 @@ options:
     type: str
 
   cluster__id:
-    description: "Filter by cluster  id (optional filter)"
+    description: "Filter by cluster id (optional filter)"
     type: str
 
   cluster__name:
-    description: "Filter by cluster  name (optional filter)"
+    description: "Filter by cluster name (optional filter)"
     type: str
 
   cluster_id:

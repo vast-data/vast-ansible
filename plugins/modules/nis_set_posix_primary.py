@@ -17,7 +17,7 @@ module: nis_set_posix_primary
 short_description: Manage nis set posix primary
 description:
   - Manage nis set posix primary.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   nis_id:

@@ -17,7 +17,7 @@ module: computecluster_nodes
 short_description: Manage computecluster nodes
 description:
   - Manage computecluster nodes.
-  - Supports check_mode and diff.
+  - Supports check_mode.
 version_added: "1.0.0"
 options:
   computecluster_id:

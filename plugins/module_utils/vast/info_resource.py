@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Set
 from ansible.module_utils.basic import AnsibleModule
 
 from .errors import VastError
-from .schema_overrides import get_overrides, normalize_list_response
+from .schema_overrides import get_overrides, is_omitted_query_value, normalize_list_response
 from .version import VersionAwareMixin
 
 # Params that are never forwarded to the API as query filters.
@@ -52,7 +52,7 @@ class BaseInfoResource(VersionAwareMixin):
         """Build the query-param dict from non-None, non-connection params."""
         filters: Dict[str, Any] = {}
         for name, value in self.params.items():
-            if name in _NON_FILTER_PARAMS or value is None:
+            if name in _NON_FILTER_PARAMS or is_omitted_query_value(self.overrides, name, value):
                 continue
             if self.filter_fields and name not in self.filter_fields:
                 continue

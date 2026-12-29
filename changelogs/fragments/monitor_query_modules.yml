@@ -1,0 +1,11 @@
+---
+minor_changes:
+  - monitor_query, monitor_query_info - new modules to run a stored monitor's query (``GET /monitors/{id}/query/``), with optional ``time_frame``, ``from_time``, ``to_time``, ``granularity``,
+    ``aggregation``, ``limit``, ``object_ids``, ``prop_list``, ``exclude_patterns``, and ``query_aggregation`` overrides. ``format_data`` is sent only when ``true``; VMS formats on any value sent.
+  - monitor_ad_hoc_query, monitor_ad_hoc_query_info - new modules to run an ad-hoc analytics query (``GET /monitors/ad_hoc_query/``) by ``object_type``, with the same query options as
+    ``monitor_query``. ``format_data`` is sent only when ``true``.
+  - monitor_topn, monitor_topn_info - new modules to read top performers (``GET /monitors/topn/``). ``key`` and ``type`` are optional; VMS returns all categories or metrics when omitted.
+    ``type`` accepts ``qos_wait_time`` on VMS 5.5.
+  - monitor_reports - new module to import custom analytics reports (``PATCH /monitors/reports/``). Import is additive; a report matching an existing custom monitor by ``object_type``,
+    ``prop_list``, and ``monitor_type`` is skipped, never updated, so a second run reports ``changed=false``. ``names_filter`` limits the import to named reports.
+  - monitor_reports_info - new module to export custom analytics reports (``GET /monitors/reports/``), optionally by ``ids``.
