@@ -6,49 +6,33 @@ Production-ready Ansible modules for VAST Data Management System (VMS). Automate
 
 ## Installation
 
-### From Ansible Galaxy (Recommended)
+> **Note:** New releases are published only on GitHub. Ansible Galaxy is no longer used for `vastdata.vms`.
 
-Install the latest version directly from Ansible Galaxy:
+### From GitHub Releases (Recommended)
+
+Install a specific release tarball:
 
 ```bash
-ansible-galaxy collection install vastdata.vms
+# Replace 2.4.1 with the desired version
+ansible-galaxy collection install https://github.com/vast-data/vast-ansible/releases/download/v2.4.1/vastdata-vms-2.4.1.tar.gz
 ```
 
-To install a specific version:
+Or download the asset first, then install locally:
 
 ```bash
-ansible-galaxy collection install vastdata.vms:==2.4.0
-```
-
-To upgrade to the latest version:
-
-```bash
-ansible-galaxy collection install vastdata.vms --upgrade
+ansible-galaxy collection install ./vastdata-vms-2.4.1.tar.gz
 ```
 
 ### Using requirements.yml
 
-Create a `requirements.yml` file:
-
 ```yaml
 collections:
-  - name: vastdata.vms
-    version: ">=1.0.0"
+  - name: https://github.com/vast-data/vast-ansible/releases/download/v2.4.1/vastdata-vms-2.4.1.tar.gz
+    type: url
 ```
-
-Install the collection:
 
 ```bash
 ansible-galaxy collection install -r requirements.yml
-```
-
-### From GitHub Releases
-
-Download and install from a specific GitHub release:
-
-```bash
-# Replace 2.0.0 with the desired version
-ansible-galaxy collection install https://github.com/vast-data/vast-ansible/releases/download/v2.4.0/vastdata-vms-2.4.0.tar.gz
 ```
 
 ### From Source
@@ -61,7 +45,6 @@ cd vast-ansible
 ansible-galaxy collection build
 ansible-galaxy collection install vastdata-vms-*.tar.gz
 ```
-
 ## Requirements
 
 - **Python**: >= 3.9

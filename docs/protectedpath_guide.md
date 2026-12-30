@@ -16,7 +16,7 @@ The role runs those stages in that order because later objects depend on IDs res
 
 ## Run The Example
 
-After installing the collection (`ansible-galaxy collection install vastdata.vms`),
+After installing the collection from GitHub Releases (see the collection README),
 run the bundled example playbook by its fully-qualified name:
 
 ```bash
